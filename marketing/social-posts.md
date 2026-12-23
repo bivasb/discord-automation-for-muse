@@ -8,7 +8,7 @@ I built an open-source Chrome extension that forwards new Discord text messages 
 
 The extension is just the bridge.
 
-https://github.com/bivasb/discord-automation-for-muse
+https://github.com/bivasb/discord-to-ai-agent
 
 ## LinkedIn
 
@@ -18,10 +18,10 @@ I built a Chrome extension that captures new messages from a selected Discord ch
 
 It's open source. If you're interested in building your own agent workflow, drop a comment. I'd be happy to help.
 
-https://github.com/bivasb/discord-automation-for-muse
+https://github.com/bivasb/discord-to-ai-agent
 
 ## Community outreach
 
 Hey, I built an open-source Chrome extension that forwards Discord text messages to Muse. My use case is processing trade alerts through a separate agent workflow with risk controls. Thought it might be useful to your community. Would you be open to a short demo?
 
-https://github.com/bivasb/discord-automation-for-muse
+https://github.com/bivasb/discord-to-ai-agent
