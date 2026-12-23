@@ -42,7 +42,7 @@ In the author's separate trading setup, an AI agent can interpret alerts and sub
 2. In Chrome, open `chrome://extensions`.
 3. Turn on **Developer mode**.
 4. Click **Load unpacked** and select the extracted or cloned project's `extension` subfolder (the folder containing `manifest.json`), not the project root or the ZIP file.
-5. Open Chrome's Extensions menu (the puzzle-piece icon) and pin **muse-discord-comms**. Click its toolbar icon to open the controls, or **Open larger window** for a resizable view.
+5. Open Chrome's Extensions menu (the puzzle-piece icon) and pin **Discord to AI Agent**. Click its toolbar icon to open the controls, or **Open larger window** for a resizable view.
 
 ### 2. Connect Discord and Muse
 
