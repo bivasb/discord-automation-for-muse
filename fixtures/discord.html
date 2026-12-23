@@ -1,0 +1,6 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mock Discord · muse-discord-comms</title><link rel="stylesheet" href="fixture.css"></head><body>
+<div class="label">Local test fixture</div><h1>Mock Discord channel</h1><p class="help">Connect this tab as Discord. Start capture before adding messages. Nothing here contacts Discord or Muse.</p>
+<label for="draft">New post text</label><textarea id="draft">Hello Muse. This is a local relay test.</textarea>
+<div class="controls"><button id="add-text">Post text</button><button id="add-caption">Post screenshot + text</button><button id="add-image">Post image only</button><button id="add-old">Add historical message</button><button id="duplicate">Reinsert last message</button><button id="remove">Remove last message from page</button></div>
+<ol id="messages" class="messages" aria-label="Channel messages"></ol>
+<p class="help">Reinsert simulates virtualized scrolling. Remove simulates an already captured message leaving the DOM.</p><script src="discord.js"></script></body></html>

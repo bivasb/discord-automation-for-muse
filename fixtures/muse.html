@@ -1,0 +1,6 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mock Muse · muse-discord-comms</title><link rel="stylesheet" href="fixture.css"></head><body>
+<div class="label">Local test fixture</div><h1>Mock Muse thread</h1><p class="help">Connect this tab as Muse. The action switches from a simulated microphone to Send after a delayed editor update. Type an unsent draft before selecting Send.</p>
+<div id="received" aria-label="Received messages"></div>
+<form id="chat-form"><label for="muse-input">Message Muse</label><div id="muse-input" role="textbox" aria-label="Message Muse" contenteditable="true"></div><div class="controls"><button id="muse-send" type="submit" aria-label="Start recording">Microphone</button><button id="stop" type="button" aria-label="Stop response" hidden>Stop response</button></div></form>
+<div class="controls"><label><input id="force-busy" type="checkbox"> Simulate Muse busy</label><label><input id="keep-draft" type="checkbox"> Send without clearing composer</label><label><input id="disable-send" type="checkbox"> Disable Send</label></div>
+<script src="muse.js"></script></body></html>
