@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "muse-discord-comms",
+  "version": "0.2.1",
+  "description": "Forward new Discord message text into one selected Muse chat using your browser tabs.",
+  "minimum_chrome_version": "120",
+  "permissions": ["activeTab", "scripting", "storage", "alarms"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
+  "background": {"service_worker": "background.js", "type": "module"},
+  "action": {"default_title": "muse-discord-comms", "default_popup": "ui/popup.html"},
+  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'"}
+}
