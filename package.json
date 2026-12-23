@@ -1,0 +1,13 @@
+{
+  "name": "muse-discord-comms",
+  "version": "0.2.1",
+  "private": true,
+  "description": "Local Discord text to Muse browser relay",
+  "scripts": {
+    "test": "node --experimental-vm-modules --test tests/*.test.mjs",
+    "test:browser": "python3 tests/browser-smoke.py",
+    "fixtures": "python3 -m http.server 8765 --bind 127.0.0.1",
+    "package": "python3 scripts/package-project.py"
+  },
+  "engines": {"node": ">=20"}
+}
