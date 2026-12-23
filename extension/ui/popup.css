@@ -1,0 +1,62 @@
+:root {
+  color-scheme: light;
+  font: 14px/1.55 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #172737;
+  background: #f5f7f8;
+}
+* { box-sizing: border-box; }
+/* Size both roots explicitly: viewport-relative max-width can collapse a popup. */
+html { width: 720px; min-width: 720px; }
+body { margin: 0; width: 720px; min-height: 560px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 16px; background: #172737; color: white; padding: 22px 24px; }
+header p { color: #b9ced7; margin: 4px 0 0; }
+.eyebrow { font-size: 11px; letter-spacing: 1.6px; color: #78d2ca; }
+h1 { font-size: 25px; letter-spacing: -.6px; margin: 6px 0; }
+h2 { font-size: 16px; margin: 0 0 8px; }
+main { padding: 18px; }
+section { min-width: 0; padding: 18px; margin-bottom: 14px; background: white; border: 1px solid #dde4e8; border-radius: 10px; }
+p { margin: 6px 0 12px; }
+button { font: inherit; cursor: pointer; border: 1px solid #116f69; background: #116f69; color: white; border-radius: 6px; padding: 9px 12px; font-weight: 600; }
+button.secondary { background: white; color: #254350; border-color: #cad6dc; }
+button.header-button { flex-shrink: 0; background: transparent; border-color: #829dab; color: white; font-size: 12px; }
+button:disabled, select:disabled { opacity: .5; cursor: wait; }
+button:hover { filter: brightness(.95); }
+.buttons { display: flex; gap: 9px; flex-wrap: wrap; }
+dl { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 7px; margin: 14px 0; }
+dt { font-weight: 600; }
+dd { margin: 0; overflow-wrap: anywhere; font-size: 13px; color: #52707a; }
+label { display: block; font-weight: 600; margin: 10px 0 5px; }
+select, input[type=text] { font: inherit; width: 100%; padding: 10px; border: 1px solid #c9d5da; border-radius: 5px; background: white; color: #172737; }
+.check { display: flex; align-items: center; gap: 7px; font-weight: 400; }
+details { margin: 12px 0; }
+summary { cursor: pointer; color: #42616e; }
+.muted { color: #627680; font-size: 12px; }
+#status { margin: 11px 0 3px; font-weight: 600; }
+#delivery-banner { margin: 16px 18px 0; padding: 14px 18px; background: #fff4d9; border: 1px solid #e5ce91; border-radius: 8px; }
+#delivery-banner[data-mode=send] { background: #e4f5ef; border-color: #a1d6c4; }
+#delivery-detail { margin: 3px 0 0; font-size: 13px; }
+.diagnostic { font-size: 13px; color: #42616e; overflow-wrap: anywhere; margin-top: 10px; }
+.diagnostic:empty { display: none; }
+.section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.queue-item { border-top: 1px solid #e4eaed; margin-top: 15px; padding-top: 15px; }
+.item-head { display: flex; justify-content: space-between; align-items: start; gap: 8px; font-size: 13px; }
+.badge { padding: 2px 8px; border-radius: 4px; background: #e6f3f0; color: #116f69; font-weight: 600; }
+.badge.review { background: #fff0ce; color: #885e16; }
+pre { font: 14px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; background: #f6f8f9; padding: 12px; border-radius: 5px; margin: 10px 0; }
+.item-note { font-size: 13px; color: #42616e; }
+.item-actions button { font-size: 13px; padding: 7px 10px; }
+#check-target { margin-top: 10px; }
+#notice { position: sticky; bottom: 12px; background: #172737; color: white; border-radius: 7px; margin: 0; padding: 0; }
+#notice:not(:empty) { padding: 12px 15px; margin-top: 12px; }
+#activity { padding-left: 18px; font-size: 12px; color: #627680; }
+footer { font-size: 12px; color: #627680; padding: 0 24px 22px; }
+a { color: #116f69; }
+html.dashboard { width: 100%; min-width: 640px; }
+.dashboard body { width: 100%; max-width: 1200px; margin-inline: auto; }
+.dashboard main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.dashboard section { margin-bottom: 0; }
+.dashboard section:nth-of-type(n+3), .dashboard .activity, .dashboard #notice { grid-column: 1 / -1; }
+.dashboard pre { max-height: 420px; }
+@media (max-width: 850px) {
+  .dashboard main { grid-template-columns: minmax(0, 1fr); }
+}
