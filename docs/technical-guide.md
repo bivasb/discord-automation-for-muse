@@ -13,7 +13,7 @@ The extension reads Discord's page elements and operates Muse's chat composer. I
 1. On this repository's GitHub page, choose **Code → Download ZIP**, then extract the ZIP into a permanent folder. Alternatively, clone the repository:
 
    ```sh
-   git clone https://github.com/bivasb/discord-automation-for-muse.git
+   git clone https://github.com/bivasb/discord-to-ai-agent.git
    ```
 
 2. In Chrome, open `chrome://extensions`.
