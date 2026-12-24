@@ -40,6 +40,29 @@ function button(text, action, primary = false) {
   const el = document.createElement('button'); el.className = primary ? '' : 'secondary'; el.textContent = text;
   el.addEventListener('click', () => run(action)); return el;
 }
+function conversationHint(url) {
+  if (!url || targetProvider(url)) return '';
+  try {
+    const site = new URL(url);
+    if (site.protocol !== 'https:' || site.port) return '';
+    if (['chatgpt.com','chat.openai.com'].includes(site.hostname)) {
+      return 'You are not in a ChatGPT conversation yet. Open an existing conversation from the ChatGPT sidebar so the address contains /c/… (for example, chatgpt.com/c/…). Reopen this extension and click Connect this AI chat tab.';
+    }
+    const names = {'claude.ai':'Claude','grok.com':'Grok','muse.ai':'Muse'};
+    if (names[site.hostname]) return 'Open an existing '+names[site.hostname]+' conversation from your chat history, then reopen this extension and click Connect this AI chat tab.';
+  } catch { /* Other pages use the generic connection instruction. */ }
+  return '';
+}
+function showConversationHint(hint) {
+  const el = $('conversation-hint');
+  el.textContent = hint;
+  el.hidden = !hint;
+}
+async function inspectActiveTab() {
+  if (isDashboard) return;
+  const [tab] = await chrome.tabs.query({active:true,currentWindow:true});
+  showConversationHint(conversationHint(tab?.url));
+}
 async function connect(role) {
   const [tab] = await chrome.tabs.query({active:true, currentWindow:true});
   if (!tab?.url || !tab.id || tab.url.startsWith(chrome.runtime.getURL(''))) {
@@ -47,7 +70,12 @@ async function connect(role) {
   }
   const provider = role === 'target' ? targetProvider(tab.url) : null;
   if (role === 'source' && !isDiscordSource(tab.url)) throw new Error('Open a specific Discord channel first.');
-  if (role === 'target' && !provider) throw new Error('Open an existing Muse, ChatGPT, Claude or Grok chat first.');
+  if (role === 'target' && !provider) {
+    const hint = conversationHint(tab.url) || 'Open an existing conversation in Muse, ChatGPT, Claude or Grok. A new-chat homepage cannot be connected.';
+    showConversationHint(hint);
+    throw new Error(hint);
+  }
+  if (role === 'target') showConversationHint('');
   const origin = new URL(tab.url).origin + '/*';
   if (!await chrome.permissions.contains({origins:[origin]})) {
     if (!await chrome.permissions.request({origins:[origin]})) throw new Error('Site access was not granted.');
@@ -273,3 +301,4 @@ chrome.storage.onChanged.addListener(changes => {
   } else if (!newer) refresh(false).catch(error => notice(error.message));
 });
 refresh(true).catch(error => notice(error.message));
+inspectActiveTab().catch(() => {});
