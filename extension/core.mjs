@@ -1,15 +1,16 @@
 export const STORAGE_KEY = "museDiscordComms";
-export const DEFAULT_THREAD = "https://muse.ai/";
+export const DEFAULT_THREAD = "";
 export const MAX_TEXT = 16000;
 export const MAX_QUEUE = 500;
 export const MAX_SEEN = 10000;
-export const VERSION = "0.2.1";
+export const VERSION = "0.3.0";
 export const DUPLICATE_WINDOW_MS = 2000;
 export const DISCORD_EPOCH = 1420070400000n;
 
 export function initialState() {
   return {
     version: 2,
+    extensionVersion: VERSION,
     revision: 0,
     duplicatesSuppressed: 0,
     seenBefore: 0,
@@ -17,7 +18,7 @@ export function initialState() {
       enabled: false,
       mode: "queue",
       source: null,
-      target: {url: DEFAULT_THREAD, tabId: null, inputSelector: "", sendSelector: "", sendSignature: ""},
+      target: {url: DEFAULT_THREAD, provider: null, tabId: null, inputSelector: "", sendSelector: "", sendSignature: ""},
       includeMetadata: true
     },
     session: {startedAt: 0, epoch: "", baseline: []},
@@ -52,6 +53,25 @@ export function isDiscordSource(value) {
       || (['localhost', '127.0.0.1'].includes(u.hostname) && u.pathname.endsWith('/fixtures/discord.html'));
   } catch { return false; }
 }
+
+// Only explicit, existing conversations may receive forwarded messages.
+export function targetProvider(value) {
+  try {
+    const u = new URL(canonicalUrl(value));
+    if (['localhost','127.0.0.1'].includes(u.hostname)) {
+      const fixture = u.pathname.match(/^\/fixtures\/(muse|chatgpt|claude|grok)\.html$/);
+      return fixture?.[1] || null;
+    }
+    if (u.protocol !== 'https:' || u.port) return null;
+    if (u.hostname === 'muse.ai' && /^\/thread\/[^/]+\/?$/.test(u.pathname)) return 'muse';
+    if (['chatgpt.com','chat.openai.com'].includes(u.hostname) &&
+        /^\/(?:g\/[^/]+\/)?c\/[A-Za-z0-9_-]+\/?$/.test(u.pathname)) return 'chatgpt';
+    if (u.hostname === 'claude.ai' && /^\/chat\/[A-Za-z0-9_-]+\/?$/.test(u.pathname)) return 'claude';
+    if (u.hostname === 'grok.com' && /^\/(?:chat|c)\/[A-Za-z0-9_-]+\/?$/.test(u.pathname)) return 'grok';
+    return null;
+  } catch { return null; }
+}
+export const providerName = provider => ({muse:'Muse',chatgpt:'ChatGPT',claude:'Claude',grok:'Grok'}[provider] || 'AI chat');
 
 export function snowflakeTime(id) {
   if (!/^\d{15,22}$/.test(String(id))) return NaN;
@@ -145,6 +165,15 @@ export function migrateState(value) {
     state.sourceStatus = 'Updated. Reconnect both tabs and start capture.';
     addActivity(state, `Queue audit: ${count} duplicate(s) retired. Delivery mode preserved; capture paused for upgrade.`);
   }
+  // Preserve the queue, mode, and Muse calibration on a version upgrade.
+  // Do not automatically resume sending until the user reconnects.
+  if (state.extensionVersion !== VERSION) {
+    state.extensionVersion = VERSION;
+    state.config.enabled = false;
+    state.config.target.provider = targetProvider(state.config.target.url);
+    state.sourceStatus = 'Updated. Refresh and reconnect both tabs, then start capture.';
+    addActivity(state,'Extension updated; automatic delivery paused.');
+  }
   return state;
 }
 
@@ -196,7 +225,7 @@ export function recoverInterrupted(state) {
   for (const item of state.queue) {
     if (item.status === 'dispatching') {
       item.status = 'review';
-      item.note = 'Browser worker restarted during delivery. Check Muse before retrying.';
+      item.note = 'Browser worker restarted during delivery. Check the destination chat before retrying.';
     }
   }
   return state;
