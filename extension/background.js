@@ -1,5 +1,5 @@
 import {STORAGE_KEY, initialState, canonicalUrl, samePage, isDiscordSource, acceptMessage,
-  formatMessage, addActivity, migrateState, repairQueue, VERSION, pruneQueue} from './core.mjs';
+  formatMessage, addActivity, migrateState, repairQueue, VERSION, pruneQueue, targetProvider, providerName} from './core.mjs';
 
 let chain = Promise.resolve();
 let loaded;
@@ -61,7 +61,7 @@ async function withTimeout(promise, ms) {
   let timer;
   try {
     return await Promise.race([promise, new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error('Delivery timed out. Check Muse before retrying.')), ms);
+      timer = setTimeout(() => reject(new Error('Delivery timed out. Check the destination chat before retrying.')), ms);
     })]);
   } finally { clearTimeout(timer); }
 }
@@ -73,9 +73,9 @@ async function ensureReceiver(role, endpoint) {
   if (existing?.version) throw new Error('Refresh the connected tab to remove the outdated receiver.');
   await ensureRole(role, endpoint);
   const ping = await withTimeout(chrome.tabs.sendMessage(endpoint.tabId, {type}), 2500);
-  if (ping?.version !== VERSION) throw new Error(`The ${role === 'source' ? 'Discord' : 'Muse'} receiver is outdated. Refresh that tab and reconnect it.`);
+  if (ping?.version !== VERSION) throw new Error(`The ${role === 'source' ? 'Discord' : 'AI chat'} receiver is outdated. Refresh that tab and reconnect it.`);
 }
-// Keep state transactions serialized, but never hold that lock while Muse
+// Keep state transactions serialized, but never hold that lock while the destination chat
 // generates, mounts its composer, or acknowledges a send. New captures and
 // settings changes can be saved even during a slow delivery.
 let deliveryRunning = false;
@@ -88,19 +88,19 @@ function kick(delay = 0) {
   pumpAt = at;
   pumpTimer = setTimeout(() => {
     pumpTimer = null; pumpAt = Infinity;
-    deliverNext().catch(error => console.warn('Muse relay:', error.message));
+    deliverNext().catch(error => console.warn('Discord relay:', error.message));
   }, delay);
 }
 async function reserve(manualMode, expectedId) {
   const value = await state();
   const mode = manualMode || value.config.mode;
   if (!manualMode && (!value.config.enabled || mode === 'queue')) {
-    return {outcome:{status:'held', note:mode === 'queue' ? 'Queue only: click Send next to send a saved message to Muse.' : 'Automatic delivery is paused.'}};
+    return {outcome:{status:'held', note:mode === 'queue' ? 'Queue only: click Send next to send a saved message to the destination chat.' : 'Automatic delivery is paused.'}};
   }
   const blocker = value.queue.find(x => ['review','staged','dispatching'].includes(x.status));
   const staged = blocker?.status === 'staged' && mode === 'send' && blocker.stagedText
     && samePage(blocker.stagedTarget,value.config.target?.url);
-  if (staged && !Array.isArray(blocker.emptySignatures)) return {outcome:{id:blocker.id,status:'held',note:'This message was filled by an older version. Verify Muse, then mark complete or clear its draft and retry.'}};
+  if (staged && !Array.isArray(blocker.emptySignatures)) return {outcome:{id:blocker.id,status:'held',note:'This message was filled by an older version. Verify the destination chat, then mark complete or clear its draft and retry.'}};
   if (blocker && !staged) return {outcome:{id:blocker.id,status:'held',note:`A message is ${blocker.status}. Resolve it before sending another message.`}};
   const item = staged ? blocker : value.queue.find(x => x.status === 'pending');
   if (expectedId && item?.id !== expectedId) throw new Error('The next queued message changed. Check the queue and try again.');
@@ -109,8 +109,8 @@ async function reserve(manualMode, expectedId) {
     kick(item.nextAttemptAt - Date.now());
     return {outcome:{id:item.id,status:item.status,note:item.note}};
   }
-  if (!value.config.target?.tabId) {
-    const note = 'Connect the Muse tab before delivering.';
+  if (!value.config.target?.tabId || !targetProvider(value.config.target.url)) {
+    const note = 'Connect the AI chat tab before delivering.';
     if (item.note !== note) {
       const candidate = structuredClone(value);
       candidate.queue.find(x => x.id === item.id).note = note;
@@ -121,30 +121,32 @@ async function reserve(manualMode, expectedId) {
   const candidate = structuredClone(value);
   const reserved = candidate.queue.find(x => x.id === item.id);
   reserved.status = 'dispatching';
-  reserved.note = 'Delivering to the selected Muse thread.';
+  reserved.note = 'Delivering to the selected AI chat.';
+  reserved.deliveryProvider = targetProvider(value.config.target.url);
   await commit(value,candidate);
-  return {id:item.id,mode,manual:Boolean(manualMode),target:structuredClone(value.config.target),text:staged ? item.stagedText : formatMessage(item,value.config.includeMetadata),resumeStaged:Boolean(staged),emptySignatures:staged ? blocker.emptySignatures : []};
+  return {id:item.id,mode,manual:Boolean(manualMode),target:{...structuredClone(value.config.target),provider:targetProvider(value.config.target.url)},text:staged ? item.stagedText : formatMessage(item,value.config.includeMetadata),resumeStaged:Boolean(staged),emptySignatures:staged ? blocker.emptySignatures : []};
 }
 async function attempt(job) {
   // Failures before a DELIVER call cannot have submitted anything.
   let tab;
   try { tab = await chrome.tabs.get(job.target.tabId); }
-  catch { return {status:'blocked',note:'Muse tab is closed. Reconnect it.'}; }
+  catch { return {status:'blocked',note:'AI chat tab is closed. Reconnect it.'}; }
   if (!samePage(tab.url,job.target.url) || tab.discarded || tab.frozen) {
-    return {status:'blocked',note:'Muse is on another page, frozen, or unloaded. Open the selected thread.'};
+    return {status:'blocked',note:'The destination chat is on another page, frozen, or unloaded. Open the selected thread.'};
   }
   try { await ensureReceiver('target',job.target); }
-  catch (error) { return {status:'blocked',note:`Cannot reach Muse: ${error.message}`}; }
+  catch (error) { return {status:'blocked',note:`Cannot reach the destination chat: ${error.message}`}; }
   if (!job.manual) {
     const allowed = await serialize(async () => { const value = await state(); return value.config.enabled && value.config.mode === job.mode; });
     if (!allowed) return {status:'blocked',note:'Automatic delivery settings changed before Send.'};
   }
   try {
+    if (targetProvider(job.target.url) !== job.target.provider) return {status:'blocked',note:'Unsupported destination. Reconnect the chat.'};
     const result = await withTimeout(chrome.tabs.sendMessage(job.target.tabId,{
       type:'DELIVER',id:job.id,text:job.text,mode:job.mode,target:job.target,version:VERSION,resumeStaged:job.resumeStaged,emptySignatures:job.emptySignatures
     }),18000);
     if (!result || !['submitted','staged','review','blocked'].includes(result.status)) {
-      throw new Error('No valid delivery acknowledgment. Check Muse before retrying.');
+      throw new Error('No valid delivery acknowledgment. Check the destination chat before retrying.');
     }
     return result;
   } catch (error) { return {status:'review',note:error.message}; }
@@ -173,7 +175,7 @@ async function finish(job, result) {
     // The durable reservation still prevents a resend on worker restart.
     const live = value.queue.find(x => x.id === job.id);
     live.status = 'review';
-    live.note = 'Could not save delivery result. Check Muse before retrying.';
+    live.note = 'Could not save delivery result. Check the destination chat before retrying.';
     return {id:job.id,status:'review',note:live.note};
   }
   return {id:job.id,status:item.status,note:item.note};
@@ -210,17 +212,20 @@ async function handle(message, sender) {
       const url = canonicalUrl(tab.url);
       if (!samePage(url, message.url)) throw new Error('The selected tab changed. Try connecting again.');
       if (role === 'source' && !isDiscordSource(url)) throw new Error('Open a specific Discord channel, then connect this tab.');
-      const targetUrl = new URL(url);
-      if (role === 'target' && !((targetUrl.hostname === 'muse.ai' && /^\/thread\/[^/]+\/?$/.test(targetUrl.pathname))
-        || (['localhost', '127.0.0.1'].includes(targetUrl.hostname) && targetUrl.pathname.endsWith('/fixtures/muse.html')))) {
-        throw new Error('Open the Muse thread you want to receive messages, then connect this tab.');
+      const provider = role === 'target' ? targetProvider(url) : null;
+      if (role === 'target' && !provider) {
+        throw new Error('Open an existing Muse, ChatGPT, Claude or Grok conversation, then connect this tab.');
+      }
+      if (role === 'target' && !samePage(value.config.target.url,url)
+          && value.queue.some(item => ['staged','review','dispatching'].includes(item.status))) {
+        throw new Error('Resolve the staged or uncertain message in the current chat before switching destinations.');
       }
       const other = role === 'source' ? value.config.target : value.config.source;
-      if (other?.tabId === tab.id) throw new Error('Discord and Muse need separate tabs.');
-      if (deliveryRunning) throw new Error('Wait for the current Muse delivery to finish before reconnecting.');
+      if (other?.tabId === tab.id) throw new Error('Discord and the AI chat need separate tabs.');
+      if (deliveryRunning) throw new Error('Wait for the current AI chat delivery to finish before reconnecting.');
       const candidate = structuredClone(value);
       candidate.config.enabled = false;
-      const endpoint = {tabId:tab.id, url, inputSelector:'', sendSelector:'', sendSignature:''};
+      const endpoint = {tabId:tab.id, url, inputSelector:'', sendSelector:'', sendSignature:'', ...(provider ? {provider} : {})};
       if (role === 'target' && samePage(value.config.target.url, url)) {
         endpoint.inputSelector = value.config.target.inputSelector;
         endpoint.sendSelector = value.config.target.sendSelector;
@@ -232,7 +237,7 @@ async function handle(message, sender) {
       candidate.config[role] = endpoint;
       await commit(value,candidate);
       await pushSource(value);
-      addActivity(value, `Connected ${role === 'source' ? 'Discord channel' : 'Muse thread'}. Capture is paused.`);
+      addActivity(value, `Connected ${role === 'source' ? 'Discord channel' : providerName(provider) + ' conversation'}. Capture is paused.`);
       await save(value);
       return {};
     }
@@ -244,6 +249,9 @@ async function handle(message, sender) {
         candidate.config.mode = message.mode;
       }
       if ('includeMetadata' in message) candidate.config.includeMetadata = Boolean(message.includeMetadata);
+      if ('expectedTargetUrl' in message && message.expectedTargetUrl !== value.config.target.url) {
+        throw new Error('The destination changed. Reopen the controls before editing selectors.');
+      }
       for (const key of ['inputSelector','sendSelector']) {
         if (!(key in message)) continue;
         const selector = String(message[key] || '').trim();
@@ -321,9 +329,9 @@ async function handle(message, sender) {
       if (deliveryRunning) throw new Error('Wait for the current delivery before selecting a control.');
       if (!['input', 'send'].includes(message.kind)) throw new Error('Unknown picker.');
       const target = value.config.target;
-      if (!target.tabId) throw new Error('Connect Muse first.');
+      if (!target.tabId) throw new Error('Connect the AI chat first.');
       const tab = await chrome.tabs.get(target.tabId);
-      if (!samePage(tab.url, target.url)) throw new Error('Return to the connected Muse thread.');
+      if (!samePage(tab.url, target.url)) throw new Error('Return to the connected destination chat.');
       await ensureReceiver('target',target);
       await chrome.tabs.sendMessage(target.tabId, {type:'PICK', kind:message.kind,target});
       await chrome.tabs.update(target.tabId, {active:true});
@@ -333,13 +341,13 @@ async function handle(message, sender) {
     case 'CHECK_TARGET': {
       requireUi(sender);
       const target = value.config.target;
-      if (!target?.tabId) throw new Error('Connect the Muse tab first.');
+      if (!target?.tabId) throw new Error('Connect the AI chat tab first.');
       const tab = await chrome.tabs.get(target.tabId);
-      if (!samePage(tab.url, target.url)) throw new Error('Muse is on a different thread. Return to the connected thread or reconnect it.');
-      if (tab.discarded || tab.frozen) throw new Error('Muse is frozen or unloaded. Open its tab, then check again.');
+      if (!samePage(tab.url, target.url)) throw new Error('The destination chat is on a different thread. Return to the connected thread or reconnect it.');
+      if (tab.discarded || tab.frozen) throw new Error('The destination chat is frozen or unloaded. Open its tab, then check again.');
       await ensureReceiver('target',target);
       const result = await withTimeout(chrome.tabs.sendMessage(target.tabId, {type:'TARGET_INSPECT', target}), 2500);
-      if (!result?.ok || !result.diagnostic) throw new Error(result?.error || 'Muse did not return connection details. Refresh its tab and reconnect.');
+      if (!result?.ok || !result.diagnostic) throw new Error(result?.error || 'The destination did not return connection details. Refresh its tab and reconnect.');
       return {diagnostic:result.diagnostic};
     }
     case 'PICK_RESULT': {
@@ -349,7 +357,7 @@ async function handle(message, sender) {
       if (message.kind === 'send' && (typeof message.sendSignature !== 'string' || !message.sendSignature || message.sendSignature.length > 8000)) throw new Error('Select the actual Send control with text in the composer.');
       candidate.config.target[message.kind === 'input' ? 'inputSelector' : 'sendSelector'] = message.selector;
       candidate.config.target.sendSignature = message.kind === 'send' ? message.sendSignature : '';
-      addActivity(candidate, `Selected Muse ${message.kind === 'input' ? 'message box' : 'Send button'}.`);
+      addActivity(candidate, `Selected AI chat ${message.kind === 'input' ? 'message box' : 'Send button'}.`);
       await commit(value,candidate);
       return {};
     }
@@ -383,14 +391,14 @@ async function handle(message, sender) {
       if (message.action === 'complete') {
         if (!['review','staged'].includes(item.status)) throw new Error('Only staged or uncertain items can be marked complete.');
         item.status = 'submitted';
-        item.note = 'Manually marked complete after checking Muse.';
+        item.note = 'Manually marked complete after checking the destination chat.';
       } else if (message.action === 'skip') {
         item.status = 'skipped'; item.note = 'Skipped by user.';
       } else if (message.action === 'retry') {
         if (!['review', 'staged'].includes(item.status)) throw new Error('Only staged or uncertain deliveries need a manual retry.');
         try { await withTimeout(chrome.tabs.sendMessage(value.config.target.tabId,{type:'FORGET_RECEIPT',id:item.id}),2500); } catch { /* Page may have reloaded. */ }
         item.status = 'pending'; item.nextAttemptAt = 0;
-        item.note = 'Retry requested after user checked Muse.';
+        item.note = 'Retry requested after user checked the destination chat.';
       } else throw new Error('Unknown action.');
       delete item.stagedText; delete item.stagedTarget; delete item.emptySignatures;
       await commit(value,candidate);
