@@ -6,9 +6,9 @@
 
 What's the point of paying for real-time trade alerts if you're never there to see them in real time?
 
-This open-source Chrome extension captures new text messages from a selected Discord channel and forwards them to a selected Muse chat. Trading is the flagship use case, but the message-routing concept applies to many AI workflows.
+This open-source Chrome extension captures new text messages from a selected Discord channel and forwards them to one selected Muse, ChatGPT, Claude or Grok chat. Trading is the flagship use case, but the message-routing concept applies to many AI workflows.
 
-**Current release: 0.2.1 · Muse integration · Chrome 120+ · MIT license**
+**0.3.0 release candidate · Four provider adapters · Chrome 120+ · MIT license**
 
 ## How it works
 
@@ -29,7 +29,7 @@ In the author's separate trading setup, an AI agent can interpret alerts and sub
 
 ## Quick start
 
-**Requirements:** Chrome 120 or newer, a signed-in Discord web tab, and a signed-in Muse web tab. No Node.js, Python, API keys, OCR, paid API calls, or build step are needed to run the extension.
+**Requirements:** Chrome 120 or newer, a signed-in Discord web tab, and a signed-in supported AI chat tab. No Node.js, Python, API keys, OCR, paid API calls, or build step are needed to run the extension.
 
 ### 1. Install the Chrome extension
 
@@ -44,33 +44,43 @@ In the author's separate trading setup, an AI agent can interpret alerts and sub
 4. Click **Load unpacked** and select the extracted or cloned project's `extension` subfolder (the folder containing `manifest.json`), not the project root or the ZIP file.
 5. Open Chrome's Extensions menu (the puzzle-piece icon) and pin **Discord to AI Agent**. Click its toolbar icon to open the controls, or **Open larger window** for a resizable view.
 
-### 2. Connect Discord and Muse
+### 2. Connect Discord and your AI chat
 
 1. Open [Discord](https://discord.com/app) in Chrome, sign in, and navigate to the channel you want to monitor. Scroll to the newest posts.
 2. While on that Discord tab, open the extension popup and click **Connect this Discord tab**. Grant the requested site access.
-3. In a separate Chrome tab, sign in to [Muse](https://muse.ai/) and open the chat thread you want to receive messages.
-4. While on the Muse tab, open the popup and click **Connect this Muse tab**. Grant the requested site access.
-5. Still on Muse, click **Select Muse message box**, then click the chat composer.
-6. Type a short unsent draft into Muse and wait for the microphone icon to change into the Send icon. Open the popup, click **Select Muse Send button**, and click the actual Send icon in Muse. The picker intercepts the click without sending. Clear the draft and wait for the microphone to return.
+3. In a separate Chrome tab, open an **existing conversation** in one of the supported providers:
 
-**Important:** Do not select the microphone while the composer is empty. Send must be calibrated in its text-ready state. Each time you connect or reconnect a tab, capture pauses; finish setup before starting capture.
+   | Provider | Conversation URL pattern |
+   | --- | --- |
+   | [Muse](https://muse.ai/) | `muse.ai/thread/…` |
+   | [ChatGPT](https://chatgpt.com/) | `chatgpt.com/c/…` (including project conversations) |
+   | [Claude](https://claude.ai/) | `claude.ai/chat/…` |
+   | [Grok](https://grok.com/) | `grok.com/chat/…` |
+
+4. While on that tab, open the toolbar popup and click **Connect this AI chat tab**. The provider is detected from the URL. Grant only that site's requested access.
+5. Click **Check [provider] connection**. If the composer isn't detected, use **Select [provider] message box** and click it.
+6. If Send can't be identified automatically, type an unsent draft and wait for the Send icon. Use **Select [provider] Send button**, click the actual Send icon, then clear the calibration draft. The picker intercepts the click. Never select the microphone.
+
+**One extension, one destination.** To switch providers, pause, resolve any staged or uncertain messages, and connect the new chat. The queue and mode are retained; capture pauses until you explicitly start again. Pending messages will use the newly selected chat. Skip the pending backlog if you do not want to forward it there.
 
 ### 3. Start automatic forwarding
 
 1. For an initial check, select **Queue only**, then **Start capture**. Wait for a new Discord text post and confirm that its text appears once in **Saved queue**.
-2. Select **Automatically send to Muse**. Verify the saved-mode label. The selected mode is saved immediately; there is no additional Save action.
-3. Leave Chrome, the selected Discord channel, and the selected Muse thread open. The queued post and subsequent new text posts will be delivered in order whenever Muse is ready. Messages already loaded before capture starts are excluded.
+2. Select **Automatically send to chat**. Verify the saved-mode label. The selected mode is saved immediately; there is no additional Save action.
+3. Leave Chrome, the selected Discord channel, and the selected AI chat open. The queued post and subsequent new text posts will be delivered in order whenever the chat is ready. Messages already loaded before capture starts are excluded.
 
-The extension can capture text in posts that also contain screenshots, but it does not read text inside images. It does not require the posts to remain on screen after capture. If delivery is uncertain, check the Muse thread before retrying. See [Delivery modes and status](#delivery-modes-and-status) for recovery options.
+The extension can capture text in posts that also contain screenshots, but it does not read text inside images. It does not require the posts to remain on screen after capture. If delivery is uncertain, check the selected conversation before retrying. See [Delivery modes and status](docs/technical-guide.md#delivery-modes-and-status) for recovery options.
 
 
 ## Compatibility and limitations
 
-Muse is the current integration. Other browser-based agents such as Claude, ChatGPT and Grok are potential future integrations, not verified support. Keep Chrome and both connected tabs open, with Discord at the newest messages. Sleeping devices, discarded tabs and network interruptions can interrupt capture. Text inside images is not extracted. Use only content you have permission to forward and check applicable platform terms. Delivery is not guaranteed exactly once.
+Muse's existing capture and send path is retained. ChatGPT, Claude and Grok use provider-specific composer hints with the same verified Send controller and picker fallback. **New adapters are release candidates: 125 automated tests pass, but live signed-in sites and real-browser smoke checks have not been validated in this environment.** Sites may change their UI. Start with a harmless test channel and verify each provider before unattended use.
+
+Only existing, exact conversation URLs are supported; new-chat landing pages and Grok inside X are excluded. Keep Chrome and both connected tabs open, with Discord at its newest messages. Sleeping devices, discarded tabs and network interruptions can interrupt capture. Text inside images is not extracted. Use content you have permission to forward and check applicable platform terms. Delivery is not guaranteed exactly once.
 
 ## Privacy
 
-Captured messages and queue data are stored locally in Chrome. Forwarding shares the selected content with Muse through your signed-in session. No brokerage credentials or trading API are required by the extension.
+Captured messages and queue data are stored locally in Chrome. Forwarding shares the selected content with the selected AI provider through your signed-in session. No brokerage credentials or trading API are required by the extension.
 
 ## Documentation
 
