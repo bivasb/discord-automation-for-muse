@@ -13,6 +13,13 @@ This open-source Chrome extension captures new text messages from a selected Dis
 > [!WARNING]
 > **ChatGPT integration — known issue (December 24, 2026):** Send button selection and automatic submission are currently unreliable. Messages may appear in the composer without being sent. Do not rely on ChatGPT for unattended delivery. Muse is the currently working, recommended destination. Claude and Grok remain experimental and have not been verified on live signed-in sites.
 
+## Demo
+
+Watch it work end to end. A message posts in Discord on the left, and the extension relays it into the Muse chat on the right, where it is sent automatically.
+
+- [Watch the 72 second demo on X](https://x.com/asknaksha/status/2136237925121871967)
+- [Watch the recording here on GitHub](assets/demo.mp4)
+
 ## How it works
 
 ![Message routing workflow](assets/workflow.svg)
