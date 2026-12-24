@@ -1,8 +1,8 @@
 {
   "name": "muse-discord-comms",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
-  "description": "Local Discord text to Muse browser relay",
+  "description": "Local Discord text to Muse, ChatGPT, Claude or Grok browser relay",
   "scripts": {
     "test": "node --experimental-vm-modules --test tests/*.test.mjs",
     "test:browser": "python3 tests/browser-smoke.py",

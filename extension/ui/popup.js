@@ -1,4 +1,4 @@
-import {DEFAULT_THREAD} from '../core.mjs';
+import {targetProvider, providerName, isDiscordSource} from '../core.mjs';
 const $ = id => document.getElementById(id);
 const isDashboard = new URL(location.href).searchParams.get('view') === 'window';
 if (isDashboard) {
@@ -15,6 +15,7 @@ const dirty = new Set();
 const outstanding = new Set();
 let refreshSequence = 0;
 let appliedSequence = 0;
+let renderedTargetUrl;
 const fields = {mode:'mode',metadata:'includeMetadata','input-selector':'inputSelector','send-selector':'sendSelector'};
 const fieldValue = id => id === 'metadata' ? $(id).checked : $(id).value;
 const request = async payload => {
@@ -40,26 +41,29 @@ function button(text, action, primary = false) {
 async function connect(role) {
   const [tab] = await chrome.tabs.query({active:true, currentWindow:true});
   if (!tab?.url || !tab.id || tab.url.startsWith(chrome.runtime.getURL(''))) {
-    throw new Error('Open the toolbar popup directly on the Discord or Muse tab to connect it.');
+    throw new Error('Open the toolbar popup directly on the Discord or destination chat tab to connect it.');
   }
+  const provider = role === 'target' ? targetProvider(tab.url) : null;
+  if (role === 'source' && !isDiscordSource(tab.url)) throw new Error('Open a specific Discord channel first.');
+  if (role === 'target' && !provider) throw new Error('Open an existing Muse, ChatGPT, Claude or Grok chat first.');
   const origin = new URL(tab.url).origin + '/*';
   if (!await chrome.permissions.contains({origins:[origin]})) {
     if (!await chrome.permissions.request({origins:[origin]})) throw new Error('Site access was not granted.');
   }
   await request({type:'CONNECT', role, tabId:tab.id, url:tab.url});
-  notice(`Connected ${role === 'source' ? 'Discord' : 'Muse'}.`);
+  notice(`Connected ${role === 'source' ? 'Discord' : providerName(provider)}. Capture is paused.`);
 }
 async function saveFields(ids) {
   if (!state) throw new Error('Wait for settings to load.');
   const values = Object.fromEntries(ids.map(id => [fields[id],fieldValue(id)]));
   for (const id of ids) saving.set(id,(saving.get(id)||0)+1);
   $('settings-status').textContent = 'Saving…';
-  const operation = request({type:'SET_CONFIG',...values});
+  const operation = request({type:'SET_CONFIG',...values,...(ids.some(id=>id.endsWith('-selector')) ? {expectedTargetUrl:state.config.target.url} : {})});
   outstanding.add(operation);
   try {
     await operation;
     for (const id of ids) if (fieldValue(id) === values[fields[id]]) dirty.delete(id);
-    const names = {queue:'Queue only',fill:'Fill Muse composer',send:'Automatically send to Muse'};
+    const names = {queue:'Queue only',fill:'Fill chat composer',send:'Automatically send to chat'};
     $('settings-status').textContent = 'Saved: ' + names[$('mode').value] + '.';
   } finally {
     outstanding.delete(operation);
@@ -74,7 +78,7 @@ async function finishSettings() {
 async function deliverNext(mode,expectedId) {
   await finishSettings();
   const {outcome} = await request({type:'DELIVER_NEXT',mode,expectedId});
-  const text = outcome?.note || 'No delivery result was returned. Check Muse and the queue.';
+  const text = outcome?.note || 'No delivery result was returned. Check the selected chat and the queue.';
   $('last-delivery').textContent = text;
   notice(text);
 }
@@ -84,28 +88,40 @@ function renderBanner() {
   const blocker = state.queue.find(x => ['review','staged','dispatching'].includes(x.status));
   $('delivery-banner').dataset.mode = c.mode;
   if (blocker) {
-    $('delivery-title').textContent = blocker.status === 'staged' ? 'A message is filled in Muse. Send it here or manually in Muse.'
-      : blocker.status === 'dispatching' ? 'Sending a message to Muse…' : 'A delivery needs review in Muse.';
+    $('delivery-title').textContent = blocker.status === 'staged' ? 'A message is filled in the selected chat. Send it here or manually in the selected chat.'
+      : blocker.status === 'dispatching' ? 'Sending a message to the selected chat…' : 'A delivery needs review in the selected chat.';
     $('delivery-detail').textContent = blocker.note || 'Resolve the item in the saved queue to continue.';
   } else if (c.mode === 'queue') {
-    $('delivery-title').textContent = 'Queue only: messages are saved, not sent to Muse.';
-    $('delivery-detail').textContent = `${pending} pending. Click Send next to send one, or select Automatically send to Muse. The dropdown saves immediately.`;
+    $('delivery-title').textContent = 'Queue only: messages are saved, not sent to the selected chat.';
+    $('delivery-detail').textContent = `${pending} pending. Click Send next to send one, or select Automatically send to chat. The dropdown saves immediately.`;
   } else if (!c.enabled) {
     $('delivery-title').textContent = 'Automatic delivery is paused.';
     $('delivery-detail').textContent = 'Click Start capture to run the selected mode, or use Send next for an already saved message.';
   } else {
-    $('delivery-title').textContent = c.mode === 'send' ? 'Automatic sending to Muse is enabled.' : 'Fill mode: messages are placed in Muse for you to send manually.';
+    $('delivery-title').textContent = c.mode === 'send' ? 'Automatic sending to the selected chat is enabled.' : 'Fill mode: messages are placed in the selected chat for you to send manually.';
     const next = state.queue.find(x => x.status === 'pending');
-    $('delivery-detail').textContent = next?.note || (pending ? `${pending} message(s) waiting for the connected Muse composer.` : 'Waiting for a new Discord message.');
+    $('delivery-detail').textContent = next?.note || (pending ? `${pending} message(s) waiting for the connected chat composer.` : 'Waiting for a new Discord message.');
   }
 }
 function render(updateForm) {
   const c = state.config;
   $('source-url').textContent = c.source?.url || 'Not connected';
-  $('target-url').textContent = (c.target.tabId ? '' : 'Open and connect: ') + (c.target.url || DEFAULT_THREAD);
+  $('target-provider').textContent = c.target.tabId ? providerName(c.target.provider || targetProvider(c.target.url)) : 'Destination';
+  $('target-url').textContent = c.target.tabId ? c.target.url : 'Not connected';
+  const name = providerName(c.target.provider || targetProvider(c.target.url));
+  $('pick-input').textContent = 'Select ' + name + ' message box';
+  $('pick-send').textContent = 'Select ' + name + ' Send button';
+  $('check-target').textContent = 'Check ' + name + ' connection';
   $('status').textContent = `${c.enabled ? '● Capturing' : '○ Paused'} · ${state.sourceStatus}`;
   const age = state.sourceHeartbeatAt ? Math.floor((Date.now() - state.sourceHeartbeatAt) / 1000) : null;
   $('heartbeat').textContent = age === null ? 'No source heartbeat yet.' : `Last Discord heartbeat: ${age}s ago${age > 45 ? ' · Tab may be frozen or unloaded.' : ''}`;
+  if (renderedTargetUrl !== c.target.url) {
+    dirty.delete('input-selector'); dirty.delete('send-selector');
+    renderedTargetUrl = c.target.url;
+    $('target-diagnostic').textContent = 'Check the selected chat connection.';
+    $('target-details').hidden = true;
+    $('target-details').textContent = '';
+  }
   const values = {mode:c.mode,metadata:c.includeMetadata,'input-selector':c.target.inputSelector,'send-selector':c.target.sendSelector};
   for (const [id,value] of Object.entries(values)) {
     if (dirty.has(id) || saving.get(id)) continue;
@@ -133,26 +149,26 @@ function render(updateForm) {
     const article = document.createElement('article'); article.className = 'queue-item'; article.dataset.id = item.id;
     const head = document.createElement('div'); head.className = 'item-head';
     const author = document.createElement('span'); author.textContent = `${item.author} · ${new Date(item.createdAt).toLocaleTimeString()}`;
-    const status = document.createElement('span'); status.className = `badge ${item.status}`; status.textContent = item.status;
+    const status = document.createElement('span'); status.className = `badge ${item.status}`; status.textContent = item.status + (item.deliveryProvider && item.status === 'submitted' ? ' · ' + providerName(item.deliveryProvider) : '');
     head.append(author,status);
     const pre = document.createElement('pre'); pre.textContent = item.text;
     article.append(head, pre);
     if (item.note || item.status === 'pending') {
       const p = document.createElement('p'); p.className = 'item-note';
-      p.textContent = item.note || (c.mode === 'queue' ? 'Saved locally. Click Send to Muse below to forward this text.'
-        : !c.enabled ? 'Delivery paused. Use Send to Muse or start capture.' : 'Waiting to deliver to Muse.');
+      p.textContent = item.note || (c.mode === 'queue' ? 'Saved locally. Click Send to chat below to forward this text.'
+        : !c.enabled ? 'Delivery paused. Use Send to chat or start capture.' : 'Waiting to deliver to the selected chat.');
       article.append(p);
     }
     if (!['submitted','skipped'].includes(item.status)) {
       const actions = document.createElement('div'); actions.className = 'buttons item-actions';
       const act = action => request({type:'ITEM_ACTION', id:item.id, action});
       if (item.id === nextPending?.id && !blocked) {
-        actions.append(button('Send to Muse', () => deliverNext('send',item.id),true), button('Fill in Muse', () => deliverNext('fill',item.id)));
+        actions.append(button('Send to chat', () => deliverNext('send',item.id),true), button('Fill in chat', () => deliverNext('fill',item.id)));
       }
       if (item.status === 'staged' && canSendStaged) actions.append(button('Send filled message',() => deliverNext('send',item.id),true));
       if (['review','staged'].includes(item.status)) {
-        actions.append(button('Mark complete', () => act('complete')), button('Retry after checking Muse', async () => {
-          if (confirm('Check that this message is NOT already in Muse, and clear any staged copy from its composer. Retry this message?')) await act('retry');
+        actions.append(button('Mark complete', () => act('complete')), button('Retry after checking the selected chat', async () => {
+          if (confirm('Check that this message is NOT already in the selected chat, and clear any staged copy from its composer. Retry this message?')) await act('retry');
         }));
       }
       if (item.status !== 'dispatching') actions.append(button('Skip', () => act('skip')));
@@ -209,7 +225,7 @@ $('repair-queue').addEventListener('click', () => run(async () => {
   notice(`Queue audit complete: ${count} duplicate(s) retired.`);
 }));
 $('skip-pending').addEventListener('click', () => run(async () => {
-  if (!confirm('Skip every currently pending message? They will not be sent to Muse. Submitted, staged and uncertain messages are not changed.')) return;
+  if (!confirm('Skip every currently pending message? They will not be sent to the selected chat. Submitted, staged and uncertain messages are not changed.')) return;
   const {count} = await request({type:'SKIP_PENDING'});
   notice(`Skipped ${count} pending message(s). New posts can still be captured.`);
 }));

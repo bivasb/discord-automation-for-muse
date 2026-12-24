@@ -51,8 +51,8 @@ async function harness(seed = null) {
         messages.push({tabId,...structuredClone(message)});
         if (!tabs.has(tabId)) throw new Error('Tab closed');
         if (receivers.has(tabId)) return new Promise(resolve=>receivers.get(tabId)(message,{},resolve));
-        if (message.type === 'SOURCE_BASELINE') return {ids:baseline,version:'0.2.1'};
-        if (['SOURCE_PING','TARGET_PING','SOURCE_APPLY'].includes(message.type)) return {version:'0.2.1'};
+        if (message.type === 'SOURCE_BASELINE') return {ids:baseline,version:'0.3.0'};
+        if (['SOURCE_PING','TARGET_PING','SOURCE_APPLY'].includes(message.type)) return {version:'0.3.0'};
         if (message.type === 'TARGET_INSPECT') return {ok:true, diagnostic:{composerFound:true, composerEmpty:true, sendFound:true, sendEnabled:true, busy:false, url:targetUrl, note:'Muse message box and Send button are ready.'}};
         if (message.type === 'DELIVER') return delivery(message);
         return {ok:true};
@@ -67,7 +67,7 @@ async function harness(seed = null) {
   const ui = {id:chrome.runtime.id,url:chrome.runtime.getURL('ui/popup.html')};
   const source = {id:chrome.runtime.id,url:sourceUrl,frameId:0,tab:{id:1}};
   async function request(message,sender=ui) {
-    return new Promise(resolve => listeners.message(sender===source?{version:'0.2.1',...message}:message,sender,resolve));
+    return new Promise(resolve => listeners.message(sender===source?{version:'0.3.0',...message}:message,sender,resolve));
   }
   async function command(message,sender=ui) {
     const result = await request(message,sender); assert.equal(result.ok,true,result.error); return result;
@@ -334,4 +334,38 @@ test('full relay: actual extractor, observer, worker, textarea adapter and targe
     assert.deepEqual(received,['Alert one','Alert two']);
     assert.equal(audioClicks,0);
   } finally {sourceContext.__mdcSource.dispose();}
+});
+
+test('one extension accepts every provider and routes only to its exact connected conversation',async()=>{
+  for(const [provider,url] of [['chatgpt','https://chatgpt.com/c/synthetic'],['claude','https://claude.ai/chat/synthetic'],['grok','https://grok.com/chat/synthetic']]){
+    const h=await harness();await h.connect();await h.command({type:'START'});
+    await h.capture('Synthetic provider example');
+    h.tabs.set(3,{id:3,url});
+    await h.command({type:'CONNECT',role:'target',tabId:3,url});
+    const s=await h.state();assert.equal(s.config.target.provider,provider);
+    assert.equal(s.config.enabled,false);
+    assert.equal(s.config.target.inputSelector,'');assert.equal(s.config.target.sendSignature,'');
+    await h.command({type:'DELIVER_NEXT',mode:'send'});
+    const delivered=h.messages.filter(x=>x.type==='DELIVER');
+    assert.equal(delivered.length,1);assert.equal(delivered[0].tabId,3);
+    assert.equal(delivered[0].target.provider,provider);
+    assert.equal((await h.state()).queue[0].deliveryProvider,provider);
+  }
+});
+test('provider switch cannot silently redirect staged or uncertain messages',async()=>{
+  const h=await harness();await h.connect();await h.command({type:'START'});
+  await h.capture();
+  h.setDelivery(async()=>({status:'staged',emptySignatures:[]}));
+  await h.command({type:'DELIVER_NEXT',mode:'fill'});
+  const url='https://claude.ai/chat/synthetic';h.tabs.set(3,{id:3,url});
+  const reply=await h.request({type:'CONNECT',role:'target',tabId:3,url});
+  assert.equal(reply.ok,false);assert.match(reply.error,/Resolve the staged/);
+  assert.equal((await h.state()).config.target.url,targetUrl);
+});
+test('unsaved selector edits from an old destination cannot affect another provider',async()=>{
+  const h=await harness();await h.connect();
+  const url='https://grok.com/chat/synthetic';h.tabs.set(3,{id:3,url});
+  await h.command({type:'CONNECT',role:'target',tabId:3,url});
+  const reply=await h.request({type:'SET_CONFIG',inputSelector:'#old',expectedTargetUrl:targetUrl});
+  assert.equal(reply.ok,false);assert.equal((await h.state()).config.target.inputSelector,'');
 });

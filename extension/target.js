@@ -1,6 +1,6 @@
 (() => {
-  if (globalThis.__mdcTarget === '0.2.1') return;
-  globalThis.__mdcTarget = '0.2.1';
+  if (globalThis.__mdcTarget === '0.3.0') return;
+  globalThis.__mdcTarget = '0.3.0';
   const dom = globalThis.__mdcDom;
   const receipts = new Map();
   function record(id,result) {
@@ -12,26 +12,29 @@
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
   async function deliver(message) {
-    if (message.version !== '0.2.1') return {status:'blocked',note:'Outdated delivery request. Reload the extension and refresh Muse.'};
+    if (message.version !== '0.3.0') return {status:'blocked',note:'Outdated delivery request. Reload the extension and refresh the destination chat.'};
     const receipt = receipts.get(message.id);
     if (receipt && !(receipt.status === 'staged' && message.resumeStaged)) return receipt;
     if (working || cancelPicker) return {status:'blocked',note:'Another delivery or control selection is running.'};
-    if (location.href !== message.target.url) return {status:'blocked',note:'Muse is no longer on the selected thread.'};
+    if (location.href !== message.target.url) return {status:'blocked',note:'The destination chat is no longer on the selected thread.'};
     const expected = dom.normalizeInputText(message.text);
     if (!expected) return {status:'blocked',note:'Nothing to send: message text is empty.'};
+    const provider = message.target.provider;
+    const hasAttachments = el => Boolean(dom.hasAttachments?.(el,provider));
     let input;
-    try { input = dom.composer(message.target.inputSelector); }
+    try { input = dom.composer(message.target.inputSelector,provider); }
     catch (error) { return {status:'blocked',note:error.message}; }
-    if (dom.busy()) return {status:'blocked',note:'Muse is responding or recording. Waiting for the composer.'};
+    if (dom.busy()) return {status:'blocked',note:'The destination chat is responding or recording. Waiting for the composer.'};
     const draft = dom.inputState(input);
+    if (hasAttachments(input)) return {status:'blocked',note:'The destination composer contains an attachment. Remove it before forwarding.'};
     if (message.resumeStaged && (draft.hasRichContent || draft.text !== expected)) {
-      const result = {status:'review',note:'The filled message was cleared or changed. Check Muse before continuing; nothing new was sent.'};
+      const result = {status:'review',note:'The filled message was cleared or changed. Check the destination chat before continuing; nothing new was sent.'};
       record(message.id,result);
       return result;
     }
     if (!message.resumeStaged && (draft.text || draft.hasRichContent)) return {status:'blocked',note:draft.text
-      ? `The Muse composer contains a draft (${draft.text.length} characters). Check Muse connection first.`
-      : 'The Muse composer contains media or an embedded item.'};
+      ? `The destination chat composer contains a draft (${draft.text.length} characters). Check the destination chat connection first.`
+      : 'The destination chat composer contains media or an embedded item.'};
     working = true;
     let clicked = false;
     let emptySignatures = message.emptySignatures || receipt?.emptySignatures || [];
@@ -42,19 +45,19 @@
       return result;
     };
     const currentInput = () => {
-      if (location.href !== message.target.url) throw new Error('The Muse thread changed. Check delivery before continuing.');
-      return dom.composer(message.target.inputSelector);
+      if (location.href !== message.target.url) throw new Error('The destination chat thread changed. Check delivery before continuing.');
+      return dom.composer(message.target.inputSelector,provider);
     };
-    const exact = el => el.isConnected && !dom.inputState(el).hasRichContent && dom.readInput(el) === expected;
+    const exact = el => el.isConnected && !hasAttachments(el) && !dom.inputState(el).hasRichContent && dom.readInput(el) === expected;
     try {
       if (!message.resumeStaged) {
-        emptySignatures = dom.emptySendSignatures(message.target.sendSelector,input);
+        emptySignatures = dom.emptySendSignatures(message.target.sendSelector,input,provider);
         insertionAttempted = true;
         dom.setInput(input,message.text);
       }
       let send, previousControl = null, previousSignature = '', previousInput = null;
       let consecutiveText = 0;
-      let why = 'Waiting for Muse to process the inserted text.';
+      let why = 'Waiting for the destination chat to process the inserted text.';
       const readyDeadline = Date.now() + 5000;
       // An enabled microphone is not a Send button. Require exact text
       // retained by the live composer AND a positively identified Send state
@@ -64,21 +67,21 @@
         const current = currentInput();
         if (!exact(current)) {
           consecutiveText = 0; previousControl = null; previousInput = null;
-          why = 'Muse has not retained the complete inserted text.';
+          why = 'The destination chat has not retained the complete inserted text.';
           continue;
         }
         consecutiveText = current === previousInput ? consecutiveText + 1 : 1;
         previousInput = current;
         if (message.mode === 'fill' && consecutiveText >= 2) {
-          return stage('Text is in the Muse composer. Use Send filled message, or send manually and mark complete.');
+          return stage('Text is in the destination chat composer. Use Send filled message, or send manually and mark complete.');
         }
         if (dom.busy()) {
           previousControl = null;
-          why = 'Muse is responding or recording. The text is staged.';
+          why = 'The destination chat is responding or recording. The text is staged.';
           continue;
         }
         try {
-          const candidate = dom.sendButton(message.target.sendSelector,current,message.target.sendSignature,emptySignatures);
+          const candidate = dom.sendButton(message.target.sendSelector,current,message.target.sendSignature,emptySignatures,provider);
           const signature = dom.controlInfo(candidate).signature;
           // Wait for the same ready control and exact text across two polls;
           // never click during asynchronous editor/control replacement.
@@ -88,7 +91,7 @@
             if (!exact(finalInput) || finalInput !== current || dom.busy()) {
               previousControl = null; continue;
             }
-            const finalSend = dom.sendButton(message.target.sendSelector,finalInput,message.target.sendSignature,emptySignatures);
+            const finalSend = dom.sendButton(message.target.sendSelector,finalInput,message.target.sendSignature,emptySignatures,provider);
             if (finalSend !== candidate || dom.controlInfo(finalSend).signature !== signature || !exact(finalInput) || dom.busy()) {
               previousControl = null; continue;
             }
@@ -102,12 +105,12 @@
         const current = currentInput();
         if (exact(current)) return stage(`${why} No control clicked; waiting safely with the text staged.`);
         const remaining = dom.inputState(current);
-        if (!remaining.text && !remaining.hasRichContent) return {status:'blocked',note:'Muse did not retain the inserted text; no Send was attempted.'};
-        throw new Error('Muse composer text changed during insertion. Nothing was sent; check the draft.');
+        if (!remaining.text && !remaining.hasRichContent && !hasAttachments(current)) return {status:'blocked',note:'The destination chat did not retain the inserted text; no Send was attempted.'};
+        throw new Error('The destination chat composer text changed during insertion. Nothing was sent; check the draft.');
       }
       // Record uncertainty before clicking. Only this line can activate a
       // control, and it is reached exclusively after all readiness checks.
-      record(message.id,{status:'review',note:'Send was activated. Check Muse before retrying.'});
+      record(message.id,{status:'review',note:'Send was activated. Check the destination chat before retrying.'});
       clicked = true;
       send.click();
       const deadline = Date.now() + 5000;
@@ -123,7 +126,7 @@
           return result;
         }
       }
-      throw new Error('Send did not visibly clear the composer. Check Muse before retrying.');
+      throw new Error('Send did not visibly clear the composer. Check the destination chat before retrying.');
     } catch (error) {
       let remaining;
       try { remaining = dom.inputState(currentInput()); } catch { /* Thread or editor changed. */ }
@@ -139,23 +142,23 @@
   function inspect(target) {
     const result = {url:location.href, composerFound:false, composerEmpty:false, busy:dom.busy(), sendFound:false, sendEnabled:false, note:''};
     if (location.href !== target.url) {
-      result.note = 'Muse is on a different thread. Return to the connected thread or reconnect it.';
+      result.note = 'The destination chat is on a different thread. Return to the connected thread or reconnect it.';
       return result;
     }
     let input;
     try {
-      input = dom.composer(target.inputSelector);
+      input = dom.composer(target.inputSelector,target.provider);
       result.composerFound = true;
       const draft = dom.inputState(input);
-      result.composerEmpty = !draft.text && !draft.hasRichContent;
+      result.composerEmpty = !draft.text && !draft.hasRichContent && !dom.hasAttachments?.(input,target.provider);
       result.composer = dom.describeInput(input);
     } catch (error) { result.note = error.message; return result; }
     try {
-      result.control = dom.describeControl(target.sendSelector,input,target.sendSignature);
+      result.control = dom.describeControl(target.sendSelector,input,target.sendSignature,target.provider);
       result.sendFound = result.control.state === 'send';
       result.sendEnabled = result.sendFound && result.control.enabled && !result.composerEmpty;
     } catch (error) { result.control = {state:'unverified',label:'',note:error.message}; }
-    result.note = result.busy ? 'Muse is responding or recording. Delivery waits.'
+    result.note = result.busy ? 'The destination chat is responding or recording. Delivery waits.'
       : result.control?.state === 'audio/microphone' ? 'The current control is microphone/audio, not Send. The extension will not click it.'
       : result.composerEmpty ? 'Message box found. Type an unsent test draft before selecting Send; the empty composer is never submitted.'
       : !result.sendFound ? 'Text found, but the Send state is not verified. Select the actual Send icon with the draft present.'
@@ -168,8 +171,8 @@
     cancelPicker?.();
     const banner = document.createElement('div');
     banner.textContent = kind === 'input'
-      ? 'muse-discord-comms: click the message box. Escape cancels.'
-      : 'muse-discord-comms: with an unsent draft typed, click the actual Send icon (not the microphone). Escape cancels.';
+      ? 'Discord to AI Agent: click the message box. Escape cancels.'
+      : 'Discord to AI Agent: with an unsent draft typed, click the actual Send icon (not the microphone). Escape cancels.';
     Object.assign(banner.style, {position:'fixed', top:'12px', left:'12px', right:'12px', padding:'16px', background:'#172737', color:'white', zIndex:'2147483647', borderRadius:'8px', font:'14px system-ui', pointerEvents:'none'});
     const outline = document.createElement('div');
     Object.assign(outline.style, {position:'fixed', border:'3px solid #25b9b0', pointerEvents:'none', zIndex:'2147483646'});
@@ -202,7 +205,7 @@
         const selector = dom.selectorFor(el);
         let sendSignature;
         if (kind === 'send') {
-          const input = dom.composer(target?.inputSelector);
+          const input = dom.composer(target?.inputSelector,target?.provider);
           const draft = dom.inputState(input);
           const info = dom.controlInfo(el);
           if (!draft.text || draft.hasRichContent) throw new Error('Type an unsent text draft first, then click Send. The microphone cannot be selected.');
@@ -230,7 +233,7 @@
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message.type === 'TARGET_PING') {
-      sendResponse({version:'0.2.1'});
+      sendResponse({version:'0.3.0'});
     }
     if (message.type === 'TARGET_INSPECT') {
       try { sendResponse({ok:true, diagnostic:inspect(message.target)}); }

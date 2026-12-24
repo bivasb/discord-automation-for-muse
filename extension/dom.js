@@ -1,5 +1,5 @@
 (() => {
-  if (globalThis.__mdcDom?.version === '0.2.1') return;
+  if (globalThis.__mdcDom?.version === '0.3.0') return;
   const ROWS = '[id^="chat-messages-"], [data-list-item-id^="chat-messages___"]';
   const clean = value => String(value ?? '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').trim();
   function textOf(root) {
@@ -94,13 +94,28 @@
   function usableComposer(el) {
     return visible(el) && !el.disabled && !el.readOnly;
   }
-  function composer(selector) {
+  // Provider hints prefer stable semantic attributes, never generated class names.
+  // A selector is only a hint: the resolved, visible editor must still be unique.
+  const PROVIDER_INPUTS = {
+    chatgpt: ['#prompt-textarea', '[data-testid="prompt-textarea"]'],
+    claude: ['[data-testid="chat-input"]', '.tiptap[contenteditable="true"]', '[contenteditable="true"][role="textbox"]'],
+    grok: ['[data-testid="chat-input"]', 'textarea[aria-label="Ask Grok"]', 'textarea[placeholder]']
+  };
+  function composer(selector, provider) {
     let candidates;
     if (selector) {
       const selected = unique(selector, usableComposer);
       const root = editableRoot(selected);
       candidates = root ? [root] : [...selected.querySelectorAll(EDITABLES)].map(editableRoot);
-    } else candidates = [...document.querySelectorAll(EDITABLES)].map(editableRoot);
+    } else {
+      for (const hint of PROVIDER_INPUTS[provider] || []) {
+        const preferred = [...document.querySelectorAll(hint)].map(editableRoot);
+        const usable = [...new Set(preferred)].filter(el => el && usableComposer(el));
+        if (usable.length > 1) throw new Error('Several provider message boxes found. Select the intended composer.');
+        if (usable.length === 1) return usable[0];
+      }
+      candidates = [...document.querySelectorAll(EDITABLES)].map(editableRoot);
+    }
     const matches = [...new Set(candidates)].filter(el => el && usableComposer(el));
     if (matches.length !== 1) throw new Error(`Found ${matches.length} possible chat inputs. Select the message box with the picker.`);
     return matches[0];
@@ -141,6 +156,12 @@
     const rawText = String(valueBased ? el.value : (el.innerText ?? el.textContent ?? ''));
     const text = normalizeInputText(valueBased ? el.value : childrenText(el));
     return {text, rawText, hasRichContent, ignoredMarkers:[...ignored]};
+  }
+  function hasAttachments(el, provider) {
+    if (!['chatgpt','claude','grok'].includes(provider)) return false;
+    const form = el.closest('form');
+    if (!form) return false;
+    return [...form.querySelectorAll('[data-testid="attachment"], [data-testid="attachment-preview"], [data-testid="file-attachment"], [data-testid="file-thumbnail"]')].some(visible);
   }
   function readInput(el) { return inputState(el).text; }
   function describeInput(el) {
@@ -227,16 +248,25 @@
       enabled:visible(el) && el.isConnected && !el.disabled && el.getAttribute('aria-disabled') !== 'true'
     };
   }
-  function candidateControls(selector,input) {
-    const scope = input.closest('form') || document;
-    const scoped = [...scope.querySelectorAll(CONTROLS)].filter(visible);
+  function candidateControls(selector,input,provider) {
+    let scope = input.closest('form');
+    if (!scope && provider && provider !== 'muse') {
+      // Some providers place their composer in a non-form container. Search
+      // the local composer ancestors, excluding broad document/body scopes.
+      for (let node = input.parentElement; node && node !== document.body; node = node.parentElement) {
+        if ([...node.querySelectorAll(CONTROLS)].some(el => visible(el) && (controlInfo(el).send || controlInfo(el).voice))) {
+          scope = node; break;
+        }
+      }
+    }
+    const scoped = [...(scope || (provider && provider !== 'muse' ? input : document)).querySelectorAll(CONTROLS)].filter(visible);
     if (!selector) return {selected:null,scoped};
     const selected = [...document.querySelectorAll(selector)].filter(el=>el.matches(CONTROLS)&&visible(el));
     if (selected.length > 1) throw new Error('Send selector matches multiple controls. Reselect Send with a typed draft.');
     return {selected:selected[0]||null,scoped};
   }
-  function emptySendSignatures(selector,input) {
-    const {selected,scoped} = candidateControls(selector,input);
+  function emptySendSignatures(selector,input,provider) {
+    const {selected,scoped} = candidateControls(selector,input,provider);
     const controls = selected ? [selected] : scoped;
     const signatures = [];
     for (const el of new Set(controls)) {
@@ -245,10 +275,10 @@
     }
     return [...new Set(signatures)].slice(0,32);
   }
-  function sendButton(selector,input,calibratedSignature='',emptySignatures=[]) {
+  function sendButton(selector,input,calibratedSignature='',emptySignatures=[],provider) {
     const draft = inputState(input);
-    if (!input.isConnected || !draft.text || draft.hasRichContent) throw new Error('Muse composer has no verified text. Send is not safe.');
-    const {selected,scoped} = candidateControls(selector,input);
+    if (!input.isConnected || !draft.text || draft.hasRichContent) throw new Error('The chat composer has no verified text. Send is not safe.');
+    const {selected,scoped} = candidateControls(selector,input,provider);
     const isReady = el => {
       const info = controlInfo(el);
       return info.enabled && !info.voice && !!info.signature &&
@@ -262,13 +292,13 @@
     if (matches.length === 1 && (!selected || matches[0] === selected || controlInfo(selected).voice)) return matches[0];
     if (selected) {
       const current = controlInfo(selected);
-      if (current.voice) throw new Error('Muse still has the microphone/audio control, not Send.');
-      if (emptySignatures.includes(current.signature)) throw new Error('Muse control has not changed from its enabled empty-composer state.');
+      if (current.voice) throw new Error('The chat still has the microphone/audio control, not Send.');
+      if (emptySignatures.includes(current.signature)) throw new Error('The chat control has not changed from its enabled empty-composer state.');
     }
     throw new Error('Waiting for a verified Send control. Reselect Send after typing an unsent draft if needed.');
   }
-  function describeControl(selector,input,calibratedSignature='') {
-    const {selected,scoped} = candidateControls(selector,input);
+  function describeControl(selector,input,calibratedSignature='',provider) {
+    const {selected,scoped} = candidateControls(selector,input,provider);
     const el = selected || scoped.find(x => controlInfo(x).send) || scoped.find(x => controlInfo(x).voice);
     if (!el) return {state:'unidentified',enabled:false,calibrated:false,label:''};
     const info = controlInfo(el);
@@ -277,7 +307,7 @@
   }
   function busy() {
     return [...document.querySelectorAll('button, [role="button"]')]
-      .some(el => visible(el) && /^(stop generating|stop response|stop responding|stop generation|cancel response|stop recording|stop listening|stop)(\s|$)/i.test(buttonLabel(el)));
+      .some(el => visible(el) && (['stop-button','stop-generation','stop-generating'].includes(el.getAttribute('data-testid')) || /^(stop generating|stop response|stop responding|stop generation|stop streaming|cancel response|stop recording|stop listening|stop)(\s|$)/i.test(buttonLabel(el))));
   }
   function selectorFor(el) {
     if (el.id) {
@@ -298,5 +328,5 @@
     }
     throw new Error('Could not generate a unique selector. Enter one in Advanced settings.');
   }
-  globalThis.__mdcDom = {version:'0.2.1', ROWS, clean, textOf, rowIdentity, extract, rows, visible, composer, normalizeInputText, inputState, readInput, describeInput, setInput, controlInfo, emptySendSignatures, describeControl, sendButton, busy, selectorFor};
+  globalThis.__mdcDom = {version:'0.3.0', ROWS, clean, textOf, rowIdentity, extract, rows, visible, composer, normalizeInputText, inputState, readInput, describeInput, setInput, hasAttachments, controlInfo, emptySendSignatures, describeControl, sendButton, busy, selectorFor};
 })();

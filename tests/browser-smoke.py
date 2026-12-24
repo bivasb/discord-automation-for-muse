@@ -265,6 +265,34 @@ def main():
 
                 assert target.evaluate('window.mockMuse.audioStarts') == 0
                 check('shared microphone/Send control never entered simulated audio mode')
+                # Exercise three different provider composer layouts with the same loaded extension,
+                # same Discord source, and one shared queue. No live chat services are contacted.
+                for provider in ['chatgpt', 'claude', 'grok']:
+                    chat = browser.new_page()
+                    chat.on('pageerror', lambda error: errors.append(str(error)))
+                    chat_url = base + '/fixtures/' + provider + '.html'
+                    chat.goto(chat_url)
+                    connect('target', chat_url)
+                    assert state()['config']['target']['provider'] == provider
+                    assert not state()['config']['enabled']
+                    assert state()['config']['target']['inputSelector'] == ''
+                    assert state()['config']['target']['sendSignature'] == ''
+                    config('send')
+                    command({'type':'START'})
+                    chat.evaluate('window.mockProvider.setBusy(true)')
+                    a = post('Synthetic ' + provider + ' first')
+                    b = post('Synthetic ' + provider + ' second')
+                    until(lambda s: all(any(x['id']==i and x['status']=='pending' for x in s['queue']) for i in [a,b]), provider + ' saves burst while busy')
+                    assert chat.locator('.received').count() == 0
+                    chat.evaluate('window.mockProvider.setBusy(false)')
+                    item_status(a,'submitted')
+                    item_status(b,'submitted')
+                    assert chat.evaluate('window.mockProvider.records') == ['Synthetic '+provider+' first','Synthetic '+provider+' second']
+                    assert chat.evaluate('window.mockProvider.audioStarts') == 0
+                    assert chat.evaluate('window.mockProvider.unrelatedClicks') == 0
+                    assert chat.locator('#unrelated-editor').input_value() == ''
+                    check(provider + ': shared queue, automatic composer detection, busy retry, ordered sends, no microphone or unrelated click')
+                    chat.close()
                 assert not errors, errors
                 check('no uncaught page errors in extension controls or fixtures')
                 browser.close()
@@ -272,7 +300,7 @@ def main():
         server.shutdown()
         server.server_close()
     report = {'passed':len(results), 'durationSeconds':round(time.monotonic()-started,2), 'checks':results,
-              'scope':'Real unpacked MV3 extension in headless Chromium against localhost fixtures. Live Discord/Muse and permission prompts not tested.'}
+              'scope':'Real unpacked MV3 extension in headless Chromium against localhost fixtures. Live Discord/chatbot sites and permission prompts not tested.'}
     output = ROOT / 'test-results'
     output.mkdir(exist_ok=True)
     (output / 'browser-smoke.json').write_text(json.dumps(report,indent=2)+'\n')
