@@ -48,7 +48,7 @@ async function harness(store=initialState(), options={}) {
           return {ok:true};
         }
         if(message.type==='DELIVER_NEXT') return {ok:true,outcome:{status:'pending',note:'The Muse composer already contains a draft.'}};
-        if(message.type==='CHECK_TARGET') return {ok:true,diagnostic:{note:'Muse message box and Send button are ready.',composer:{element:'div',rawPreview:'\\u200b',draftCharacters:0}}};
+        if(message.type==='CHECK_TARGET') return {ok:true,diagnostic:options.diagnostic || {note:'Muse message box and Send button are ready.',composer:{element:'div',rawPreview:'\\u200b',draftCharacters:0}}};
         return {ok:true};
       }
     },
@@ -132,4 +132,46 @@ test('checking Muse or manually sending does not resave a stale mode',async()=>{
   store.config.mode='send';h.nodes.get('check-target').click();await h.flush();
   h.nodes.get('send-next').click();await h.flush();
   assert.equal(store.config.mode,'send');assert.equal(h.messages.filter(x=>x.type==='SET_CONFIG').length,0);
+});
+
+test('both selector buttons independently turn green from saved calibration and survive reopening',async()=>{
+  const store=initialState();
+  Object.assign(store.config.target,{url:'https://chatgpt.com/c/synthetic',provider:'chatgpt',tabId:2,inputSelector:'#prompt',sendSelector:'',sendSignature:''});
+  const h=await harness(store);
+  assert.equal(h.nodes.get('pick-input').dataset.connection,'saved');
+  assert.match(h.nodes.get('pick-input').textContent,/✓.*selected/);
+  assert.equal(h.nodes.get('pick-send').dataset.connection,'unselected');
+  Object.assign(store.config.target,{sendSelector:'#send',sendSignature:'calibrated'});
+  store.revision++;
+  for(const fn of h.subscribers)fn({museDiscordComms:{newValue:structuredClone(store)}});
+  await h.flush();
+  assert.equal(h.nodes.get('pick-send').dataset.connection,'saved');
+  const reopened=await harness(store);
+  assert.equal(reopened.nodes.get('pick-send').dataset.connection,'saved');
+  assert.equal(reopened.nodes.get('pick-input').dataset.connection,'saved');
+});
+test('an uncalibrated Send selector or a switched/disconnected destination cannot look connected',async()=>{
+  const store=initialState();
+  Object.assign(store.config.target,{url:'https://claude.ai/chat/synthetic',provider:'claude',tabId:2,inputSelector:'#input',sendSelector:'#send',sendSignature:''});
+  const h=await harness(store);
+  assert.equal(h.nodes.get('pick-input').dataset.connection,'saved');
+  assert.equal(h.nodes.get('pick-send').dataset.connection,'unselected');
+  Object.assign(store.config.target,{url:'https://grok.com/chat/synthetic',provider:'grok',tabId:3,inputSelector:'',sendSelector:'',sendSignature:''});
+  store.revision++;
+  for(const fn of h.subscribers)fn({museDiscordComms:{newValue:structuredClone(store)}});
+  await h.flush();
+  assert.equal(h.nodes.get('pick-input').dataset.connection,'unselected');
+  assert.equal(h.nodes.get('pick-send').dataset.connection,'unselected');
+  assert.match(h.nodes.get('pick-input').textContent,/Select Grok/);
+});
+
+test('read-only connection check marks detected controls without claiming they are saved',async()=>{
+  const store=initialState();
+  Object.assign(store.config.target,{url:'https://chatgpt.com/c/synthetic',provider:'chatgpt',tabId:2});
+  const h=await harness(store,{diagnostic:{composerFound:true,sendFound:true,note:'Found'}});
+  h.nodes.get('check-target').click();await h.flush();
+  assert.equal(h.nodes.get('pick-input').dataset.connection,'detected');
+  assert.equal(h.nodes.get('pick-send').dataset.connection,'detected');
+  assert.match(h.nodes.get('pick-send').textContent,/✓.*detected/);
+  assert.equal(store.config.target.sendSignature,'');
 });
