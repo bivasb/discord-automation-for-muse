@@ -10,6 +10,9 @@ This open-source Chrome extension captures new text messages from a selected Dis
 
 **Current release: 0.2.1 · Muse integration · Chrome 120+ · MIT license**
 
+> [!WARNING]
+> **ChatGPT integration — known issue (December 24, 2026):** Send button selection and automatic submission are currently unreliable. Messages may appear in the composer without being sent. Do not rely on ChatGPT for unattended delivery. Muse is the currently working, recommended destination. Claude and Grok remain experimental and have not been verified on live signed-in sites.
+
 ## How it works
 
 ![Message routing workflow](assets/workflow.svg)
@@ -66,7 +69,7 @@ The extension can capture text in posts that also contain screenshots, but it do
 
 ## Compatibility and limitations
 
-Muse is the current integration. Other browser-based agents such as Claude, ChatGPT and Grok are potential future integrations, not verified support. Keep Chrome and both connected tabs open, with Discord at the newest messages. Sleeping devices, discarded tabs and network interruptions can interrupt capture. Text inside images is not extracted. Use only content you have permission to forward and check applicable platform terms. Delivery is not guaranteed exactly once.
+Muse is the stable integration. A [multi-provider release candidate](https://github.com/bivasb/discord-to-ai-agent/tree/multi-provider-0.3.0) includes experimental adapters for ChatGPT, Claude and Grok. ChatGPT automatic sending is unreliable in live use; the stable Muse release remains recommended. Keep Chrome and both connected tabs open, with Discord at the newest messages. Sleeping devices, discarded tabs and network interruptions can interrupt capture. Text inside images is not extracted. Use only content you have permission to forward and check applicable platform terms. Delivery is not guaranteed exactly once.
 
 ## Privacy
 
