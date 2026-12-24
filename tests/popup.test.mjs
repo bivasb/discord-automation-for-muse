@@ -191,3 +191,10 @@ test('existing ChatGPT conversation hides the homepage warning and can connect n
   h.nodes.get('connect-target').click();await h.flush();
   assert.equal(h.messages.some(x=>x.type==='CONNECT'&&x.role==='target'),true);
 });
+
+test('ChatGPT connection explicitly explains automatic Send detection instead of requiring calibration',async()=>{
+  const state=initialState();Object.assign(state.config.target,{tabId:5,url:'https://chatgpt.com/c/synthetic',provider:'chatgpt'});
+  const h=await harness(state);
+  assert.match(h.nodes.get('calibration-help').textContent,/automatically after text is filled/);
+  assert.match(h.nodes.get('calibration-help').textContent,/Manual Send selection is optional/);
+});

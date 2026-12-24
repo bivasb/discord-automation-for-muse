@@ -1,5 +1,5 @@
 (() => {
-  if (globalThis.__mdcDom?.version === '0.3.0') return;
+  if (globalThis.__mdcDom?.version === '0.3.1') return;
   const ROWS = '[id^="chat-messages-"], [data-list-item-id^="chat-messages___"]';
   const clean = value => String(value ?? '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').trim();
   function textOf(root) {
@@ -221,7 +221,10 @@
     }
     // A static button id, type=submit or CSS path is not proof of Send.
     // The same element can alternate between Send and audio recording.
-    const names = [el.getAttribute('data-icon')];
+    const testId = el.getAttribute('data-testid') || '';
+    // ChatGPT swaps the voice and submit controls. Include its explicit Send
+    // marker in the fingerprint so a transition from voice is observable.
+    const names = [el.getAttribute('data-icon'), testId === 'send-button' ? testId : ''];
     const shapes = [];
     for (const icon of el.querySelectorAll('svg, svg title, path, line, polyline, polygon, circle, rect, use, [data-icon]')) {
       let shown = true;
@@ -236,7 +239,7 @@
         .map(attr => [attr,icon.getAttribute(attr)]).filter(([,value])=>value!==null);
       shapes.push([icon.tagName.toLowerCase(),geometry]);
     }
-    const semantic = [...labels,...names.filter(Boolean)].join(' ').replace(/[_-]/g,' ');
+    const semantic = [...labels,...names.filter(Boolean),testId].join(' ').replace(/[_-]/g,' ');
     const voice = /\b(mic(?:rophone)?|record(?:ing)?|listen(?:ing)?|dictat(?:e|ion)|voice|audio|stop|cancel)\b/i.test(semantic);
     const explicit = labels.some(label => /^(send|submit)(?:\s+(?:a\s+)?(?:message|prompt|chat|text))?$/i.test(label))
       || names.filter(Boolean).some(name => /\b(?:lucide[ -]send(?:[ -](?:horizontal|vertical))?|paper[ -]plane|icon[ -]send)\b/i.test(name));
@@ -248,19 +251,31 @@
       enabled:visible(el) && el.isConnected && !el.disabled && el.getAttribute('aria-disabled') !== 'true'
     };
   }
+  function chatgptSend(el) {
+    const info = controlInfo(el);
+    // composer-submit-button is reused in empty/voice states; never trust its
+    // ID alone. send-button is a state-specific provider marker.
+    return !info.voice && (el.getAttribute('data-testid') === 'send-button' || info.send);
+  }
+  function chatgptCandidates(scoped) {
+    const canonical = scoped.filter(el => el.getAttribute('data-testid') === 'send-button' && chatgptSend(el));
+    return canonical.length ? canonical : scoped.filter(chatgptSend);
+  }
   function candidateControls(selector,input,provider) {
     let scope = input.closest('form');
     if (!scope && provider && provider !== 'muse') {
       // Some providers place their composer in a non-form container. Search
       // the local composer ancestors, excluding broad document/body scopes.
       for (let node = input.parentElement; node && node !== document.body; node = node.parentElement) {
-        if ([...node.querySelectorAll(CONTROLS)].some(el => visible(el) && (controlInfo(el).send || controlInfo(el).voice))) {
+        if ([...node.querySelectorAll(CONTROLS)].some(el => visible(el) && (controlInfo(el).send || controlInfo(el).voice || (provider === 'chatgpt' && chatgptSend(el))))) {
           scope = node; break;
         }
       }
     }
     const scoped = [...(scope || (provider && provider !== 'muse' ? input : document)).querySelectorAll(CONTROLS)].filter(visible);
-    if (!selector) return {selected:null,scoped};
+    // For ChatGPT the live semantic action wins over stored CSS selectors and
+    // SVG fingerprints. Tooltips, icon geometry and DOM nodes can change.
+    if (provider === 'chatgpt' || !selector) return {selected:null,scoped};
     const selected = [...document.querySelectorAll(selector)].filter(el=>el.matches(CONTROLS)&&visible(el));
     if (selected.length > 1) throw new Error('Send selector matches multiple controls. Reselect Send with a typed draft.');
     return {selected:selected[0]||null,scoped};
@@ -271,7 +286,7 @@
     const signatures = [];
     for (const el of new Set(controls)) {
       const info = controlInfo(el);
-      if (info.enabled && info.signature && (el === selected || info.send || info.voice)) signatures.push(info.signature);
+      if (info.enabled && info.signature && (el === selected || info.send || info.voice || (provider === 'chatgpt' && chatgptSend(el)))) signatures.push(info.signature);
     }
     return [...new Set(signatures)].slice(0,32);
   }
@@ -279,6 +294,17 @@
     const draft = inputState(input);
     if (!input.isConnected || !draft.text || draft.hasRichContent) throw new Error('The chat composer has no verified text. Send is not safe.');
     const {selected,scoped} = candidateControls(selector,input,provider);
+    if (provider === 'chatgpt') {
+      const candidates = chatgptCandidates(scoped);
+      if (candidates.length > 1) throw new Error('Multiple ChatGPT Send controls found. Waiting for a unique composer Send button.');
+      const candidate = candidates[0];
+      if (candidate) {
+        const info = controlInfo(candidate);
+        if (info.enabled && info.signature && !emptySignatures.includes(info.signature)) return candidate;
+        if (emptySignatures.includes(info.signature)) throw new Error('The chat control has not changed from its enabled empty-composer state.');
+      }
+      throw new Error('Waiting for a verified Send control in ChatGPT. The microphone will not be clicked.');
+    }
     const isReady = el => {
       const info = controlInfo(el);
       return info.enabled && !info.voice && !!info.signature &&
@@ -299,11 +325,13 @@
   }
   function describeControl(selector,input,calibratedSignature='',provider) {
     const {selected,scoped} = candidateControls(selector,input,provider);
-    const el = selected || scoped.find(x => controlInfo(x).send) || scoped.find(x => controlInfo(x).voice);
+    const candidates = provider === 'chatgpt' ? chatgptCandidates(scoped) : [];
+    if (candidates.length > 1) return {state:'unverified',enabled:false,calibrated:false,label:'Multiple ChatGPT Send controls'};
+    const el = selected || candidates[0] || scoped.find(x => controlInfo(x).send) || scoped.find(x => controlInfo(x).voice);
     if (!el) return {state:'unidentified',enabled:false,calibrated:false,label:''};
     const info = controlInfo(el);
     const calibrated = !!calibratedSignature && info.signature === calibratedSignature;
-    return {state:info.voice?'audio/microphone':info.send||calibrated?'send':'unverified',enabled:info.enabled,calibrated,label:info.label};
+    return {state:info.voice?'audio/microphone':(provider === 'chatgpt' ? chatgptSend(el) : info.send||calibrated)?'send':'unverified',enabled:info.enabled,calibrated,label:info.label};
   }
   function busy() {
     return [...document.querySelectorAll('button, [role="button"]')]
@@ -328,5 +356,5 @@
     }
     throw new Error('Could not generate a unique selector. Enter one in Advanced settings.');
   }
-  globalThis.__mdcDom = {version:'0.3.0', ROWS, clean, textOf, rowIdentity, extract, rows, visible, composer, normalizeInputText, inputState, readInput, describeInput, setInput, hasAttachments, controlInfo, emptySendSignatures, describeControl, sendButton, busy, selectorFor};
+  globalThis.__mdcDom = {version:'0.3.1', ROWS, clean, textOf, rowIdentity, extract, rows, visible, composer, normalizeInputText, inputState, readInput, describeInput, setInput, hasAttachments, controlInfo, emptySendSignatures, describeControl, sendButton, busy, selectorFor};
 })();

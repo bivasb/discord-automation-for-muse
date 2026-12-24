@@ -277,6 +277,15 @@ def main():
                     assert not state()['config']['enabled']
                     assert state()['config']['target']['inputSelector'] == ''
                     assert state()['config']['target']['sendSignature'] == ''
+                    if provider == 'chatgpt':
+                        chat.locator('#prompt-textarea').fill('Unsent calibration draft')
+                        chat.locator('[data-testid="send-button"]').wait_for()
+                        command({'type':'PICK','kind':'send'})
+                        chat.locator('[data-testid="send-button"] svg').click()
+                        until(lambda s: bool(s['config']['target']['sendSignature']), 'ChatGPT selector saved')
+                        assert chat.locator('.received').count() == 0
+                        chat.evaluate('window.mockProvider.clear()')
+                        check('ChatGPT icon-only Send calibration saves without sending or starting voice')
                     config('send')
                     command({'type':'START'})
                     chat.evaluate('window.mockProvider.setBusy(true)')

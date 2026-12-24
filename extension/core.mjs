@@ -3,7 +3,7 @@ export const DEFAULT_THREAD = "";
 export const MAX_TEXT = 16000;
 export const MAX_QUEUE = 500;
 export const MAX_SEEN = 10000;
-export const VERSION = "0.3.0";
+export const VERSION = "0.3.1";
 export const DUPLICATE_WINDOW_MS = 2000;
 export const DISCORD_EPOCH = 1420070400000n;
 

@@ -77,3 +77,34 @@ test('provider Stop control prevents delivery while generation is active',()=>{
   assert.equal(adapter(stop).busy(),true);
   stop.attributes.hidden='';assert.equal(adapter(stop).busy(),false);
 });
+
+test('ChatGPT resolves its live Send marker despite stale selector and changed calibration',()=>{
+  const input=new Textarea('Synthetic text',{id:'prompt-textarea'});
+  const microphone=new Element('button',{'data-testid':'voice-mode-button',id:'old-voice'});
+  const send=new Element('button',{'data-testid':'send-button',id:'composer-submit-button'},
+    [new Element('svg',{},[new Element('path',{d:'changed arrow'})])]);
+  const unrelated=new Element('button',{'data-testid':'send-button',id:'another-send'});
+  const dom=adapter(new Element('form',{},[input,microphone,send]),unrelated);
+  assert.equal(dom.sendButton('#old-voice',input,'old-icon-fingerprint',[],'chatgpt'),send);
+  assert.equal(dom.describeControl('#old-voice',input,'old-icon-fingerprint','chatgpt').state,'send');
+  assert.equal(dom.sendButton('#another-send',input,'obsolete',[],'chatgpt'),send);
+});
+test('ChatGPT never trusts the shared submit ID or a calibrated voice control',()=>{
+  const input=new Textarea('Synthetic text',{id:'prompt-textarea'});
+  const voice=new Element('button',{id:'composer-submit-button','data-testid':'voice-mode-button'});
+  const dom=adapter(new Element('form',{},[input,voice]));
+  assert.throws(()=>dom.sendButton('#composer-submit-button',input,dom.controlInfo(voice).signature,[],'chatgpt'),/verified Send/);
+  voice.attributes['data-testid']='send-button';voice.attributes['aria-label']='Start voice mode';
+  assert.throws(()=>dom.sendButton('',input,'',[],'chatgpt'),/verified Send/);
+});
+test('ChatGPT refuses two canonical Send controls and a previously enabled empty Send',()=>{
+  const input=new Textarea('');
+  const send=new Element('button',{'data-testid':'send-button'});
+  const form=new Element('form',{},[input,send]);
+  const dom=adapter(form);
+  const empty=dom.emptySendSignatures('',input,'chatgpt');
+  input.value='Synthetic text';
+  assert.throws(()=>dom.sendButton('',input,'',empty,'chatgpt'),/empty-composer state/);
+  form.append(new Element('button',{'data-testid':'send-button'}));
+  assert.throws(()=>dom.sendButton('',input,'',[],'chatgpt'),/Multiple ChatGPT Send/);
+});

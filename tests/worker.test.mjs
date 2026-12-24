@@ -51,8 +51,8 @@ async function harness(seed = null) {
         messages.push({tabId,...structuredClone(message)});
         if (!tabs.has(tabId)) throw new Error('Tab closed');
         if (receivers.has(tabId)) return new Promise(resolve=>receivers.get(tabId)(message,{},resolve));
-        if (message.type === 'SOURCE_BASELINE') return {ids:baseline,version:'0.3.0'};
-        if (['SOURCE_PING','TARGET_PING','SOURCE_APPLY'].includes(message.type)) return {version:'0.3.0'};
+        if (message.type === 'SOURCE_BASELINE') return {ids:baseline,version:'0.3.1'};
+        if (['SOURCE_PING','TARGET_PING','SOURCE_APPLY'].includes(message.type)) return {version:'0.3.1'};
         if (message.type === 'TARGET_INSPECT') return {ok:true, diagnostic:{composerFound:true, composerEmpty:true, sendFound:true, sendEnabled:true, busy:false, url:targetUrl, note:'Muse message box and Send button are ready.'}};
         if (message.type === 'DELIVER') return delivery(message);
         return {ok:true};
@@ -67,7 +67,7 @@ async function harness(seed = null) {
   const ui = {id:chrome.runtime.id,url:chrome.runtime.getURL('ui/popup.html')};
   const source = {id:chrome.runtime.id,url:sourceUrl,frameId:0,tab:{id:1}};
   async function request(message,sender=ui) {
-    return new Promise(resolve => listeners.message(sender===source?{version:'0.3.0',...message}:message,sender,resolve));
+    return new Promise(resolve => listeners.message(sender===source?{version:'0.3.1',...message}:message,sender,resolve));
   }
   async function command(message,sender=ui) {
     const result = await request(message,sender); assert.equal(result.ok,true,result.error); return result;

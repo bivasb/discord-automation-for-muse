@@ -28,7 +28,8 @@ function harness(options={}) {
   function sync() {
     if (now>=commitAt && intended) committed=intended;
     const ready=!!committed;
-    if (!options.iconOnly) button.attributes['aria-label']=options.staticLabel?'Send message':ready?(provider==='chatgpt'?'Send prompt':provider==='grok'?'Submit':'Send message'):'Start recording';
+    if (options.markerOnly) button.attributes['data-testid']=ready?'send-button':'voice-mode-button';
+    if (!options.iconOnly && !options.markerOnly) button.attributes['aria-label']=options.staticLabel?'Send message':ready?(provider==='chatgpt'?'Send prompt':provider==='grok'?'Submit':'Send message'):'Start recording';
     if (button.children[0]?.getAttribute('data-test-state') !== String(ready)) {
       const svg=icon(ready);
       svg.attributes['data-test-state']=String(ready);
@@ -134,4 +135,21 @@ test('each new provider runs the real target controller and waits for its delaye
     assert.ok(h.elapsedToClick>=1200);assert.deepEqual(h.received,[text]);
     assert.equal((await h.deliver()).status,'submitted');assert.equal(h.clicks,1);
   }
+});
+
+test('ChatGPT auto-sends with a new marker and stale calibration, without a second insertion',async()=>{
+  const h=harness({provider:'chatgpt',markerOnly:true,delay:1200});
+  const result=await h.deliver({target:{...h.target,sendSelector:'#old-svg',sendSignature:'stale'}});
+  assert.equal(result.status,'submitted',result.note);
+  assert.equal(h.audioClicks,0);assert.equal(h.clicks,1);assert.equal(h.inserts,1);
+  assert.ok(h.elapsedToClick>=1200);assert.deepEqual(h.received,[text]);
+});
+test('ChatGPT resumes an existing staged message using dynamic Send discovery',async()=>{
+  const h=harness({provider:'chatgpt',markerOnly:true,delay:Infinity});
+  const staged=await h.deliver({target:{...h.target,sendSelector:'#old-svg',sendSignature:'stale'}});
+  assert.equal(staged.status,'staged',staged.note);assert.equal(h.clicks,0);
+  h.release();
+  const sent=await h.deliver({resumeStaged:true,emptySignatures:staged.emptySignatures});
+  assert.equal(sent.status,'submitted',sent.note);
+  assert.equal(h.inserts,1);assert.equal(h.audioClicks,0);assert.equal(h.clicks,1);
 });

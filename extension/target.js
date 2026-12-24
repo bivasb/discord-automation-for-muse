@@ -1,6 +1,6 @@
 (() => {
-  if (globalThis.__mdcTarget === '0.3.0') return;
-  globalThis.__mdcTarget = '0.3.0';
+  if (globalThis.__mdcTarget === '0.3.1') return;
+  globalThis.__mdcTarget = '0.3.1';
   const dom = globalThis.__mdcDom;
   const receipts = new Map();
   function record(id,result) {
@@ -12,7 +12,7 @@
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
   async function deliver(message) {
-    if (message.version !== '0.3.0') return {status:'blocked',note:'Outdated delivery request. Reload the extension and refresh the destination chat.'};
+    if (message.version !== '0.3.1') return {status:'blocked',note:'Outdated delivery request. Reload the extension and refresh the destination chat.'};
     const receipt = receipts.get(message.id);
     if (receipt && !(receipt.status === 'staged' && message.resumeStaged)) return receipt;
     if (working || cancelPicker) return {status:'blocked',note:'Another delivery or control selection is running.'};
@@ -160,7 +160,7 @@
     } catch (error) { result.control = {state:'unverified',label:'',note:error.message}; }
     result.note = result.busy ? 'The destination chat is responding or recording. Delivery waits.'
       : result.control?.state === 'audio/microphone' ? 'The current control is microphone/audio, not Send. The extension will not click it.'
-      : result.composerEmpty ? 'Message box found. Type an unsent test draft before selecting Send; the empty composer is never submitted.'
+      : result.composerEmpty ? (target.provider === 'chatgpt' ? 'Message box found. ChatGPT Send is detected automatically once text appears.' : 'Message box found. Type an unsent test draft before selecting Send; the empty composer is never submitted.')
       : !result.sendFound ? 'Text found, but the Send state is not verified. Select the actual Send icon with the draft present.'
       : !result.sendEnabled ? 'Send is currently disabled. Delivery waits.'
       : 'Message box and Send state found.';
@@ -210,6 +210,9 @@
           const info = dom.controlInfo(el);
           if (!draft.text || draft.hasRichContent) throw new Error('Type an unsent text draft first, then click Send. The microphone cannot be selected.');
           if (!info.enabled || info.voice || !info.signature || dom.busy()) throw new Error('This is not an enabled Send control. Wait for the Send icon to appear.');
+          if (target?.provider === 'chatgpt' && dom.sendButton('',input,'',[],'chatgpt') !== el) {
+            throw new Error('Select the active ChatGPT Send arrow in the message composer.');
+          }
           sendSignature = info.signature;
         }
         chrome.runtime.sendMessage({type:'PICK_RESULT',kind,selector,sendSignature}).then(reply => {
@@ -233,7 +236,7 @@
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     if (message.type === 'TARGET_PING') {
-      sendResponse({version:'0.3.0'});
+      sendResponse({version:'0.3.1'});
     }
     if (message.type === 'TARGET_INSPECT') {
       try { sendResponse({ok:true, diagnostic:inspect(message.target)}); }

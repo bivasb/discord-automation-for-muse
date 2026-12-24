@@ -41,7 +41,7 @@ async function harness(options={}) {
     setTimeout:(fn,ms)=>{now+=ms;return setImmediate(fn);}});
   vm.runInContext(code,context);
   const request=message=>new Promise(resolve=>listener(message,{},resolve));
-  const deliver=(id='one',mode='send',resumeStaged=false)=>request({type:'DELIVER',version:'0.3.0',id,mode,resumeStaged,text:'Text from Discord',target:{url,inputSelector:'',sendSelector:''}});
+  const deliver=(id='one',mode='send',resumeStaged=false)=>request({type:'DELIVER',version:'0.3.1',id,mode,resumeStaged,text:'Text from Discord',target:{url,inputSelector:'',sendSelector:''}});
   return {input,location,request,deliver,get fills(){return fills;},get clicks(){return clicks;}};
 }
 test('Send can appear only after composer text is inserted',async()=>{

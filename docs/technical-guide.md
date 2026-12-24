@@ -1,6 +1,6 @@
 # Discord to AI Agent — Technical guide
 
-Version 0.3.0 release candidate. One local Chrome extension forwards new Discord text to a selected existing Muse, ChatGPT, Claude or Grok conversation. No separate extension, API key, OCR or relay server is required. See the [installation and provider URL guide](../README.md).
+Version 0.3.1 release candidate. One local Chrome extension forwards new Discord text to a selected existing Muse, ChatGPT, Claude or Grok conversation. No separate extension, API key, OCR or relay server is required. See the [installation and provider URL guide](../README.md).
 
 ## Upgrade in place
 

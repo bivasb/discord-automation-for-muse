@@ -137,6 +137,9 @@ function renderBanner() {
 function renderConnectionButtons(target) {
   const name = providerName(target.provider || targetProvider(target.url));
   const connected = Boolean(target.tabId);
+  $('calibration-help').textContent = connected && (target.provider || targetProvider(target.url)) === 'chatgpt'
+    ? 'ChatGPT detects the active Send arrow automatically after text is filled. Manual Send selection is optional; never select the microphone. Green checkmarks show saved or detected controls.'
+    : 'Before selecting Send, type an unsent test message in the destination chat so its Send icon appears. Clear the test draft after selection. The microphone is never a Send control. Green checkmarks show saved or detected controls; click again to reselect.';
   const checked = checkedControls?.key === targetKey(target) ? checkedControls.diagnostic : null;
   for (const [kind,saved,detected,label] of [
     ['input',Boolean(target.inputSelector),checked?.composerFound,'message box'],

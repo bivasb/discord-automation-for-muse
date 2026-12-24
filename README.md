@@ -8,7 +8,7 @@ What's the point of paying for real-time trade alerts if you're never there to s
 
 This open-source Chrome extension captures new text messages from a selected Discord channel and forwards them to one selected Muse, ChatGPT, Claude or Grok chat. Trading is the flagship use case, but the message-routing concept applies to many AI workflows.
 
-**0.3.0 release candidate · Four provider adapters · Chrome 120+ · MIT license**
+**0.3.1 release candidate · Four provider adapters · Chrome 120+ · MIT license**
 
 ## How it works
 
@@ -59,7 +59,7 @@ In the author's separate trading setup, an AI agent can interpret alerts and sub
 
 4. While on that tab, open the toolbar popup and click **Connect this AI chat tab**. The provider is detected from the URL. Grant only that site's requested access.
 5. Click **Check [provider] connection**. If the composer isn't detected, use **Select [provider] message box** and click it.
-6. If Send can't be identified automatically, type an unsent draft and wait for the Send icon. Use **Select [provider] Send button**, click the actual Send icon, then clear the calibration draft. The picker intercepts the click. Never select the microphone. A green checkmark confirms a saved selection or a control found during the connection check.
+6. **ChatGPT:** Send is detected automatically when text is present. No manual Send calibration is required; the live Send control is found again for each delivery. For the other providers, if Send can't be identified automatically, type an unsent draft and wait for the Send icon. Use **Select [provider] Send button**, click the actual Send icon, then clear the calibration draft. The picker intercepts the click. Never select the microphone. A green checkmark confirms a saved selection or a control found during the connection check.
 
 **One extension, one destination.** To switch providers, pause, resolve any staged or uncertain messages, and connect the new chat. The queue and mode are retained; capture pauses until you explicitly start again. Pending messages will use the newly selected chat. Skip the pending backlog if you do not want to forward it there.
 
@@ -74,7 +74,7 @@ The extension can capture text in posts that also contain screenshots, but it do
 
 ## Compatibility and limitations
 
-Muse's existing capture and send path is retained. ChatGPT, Claude and Grok use provider-specific composer hints with the same verified Send controller and picker fallback. **New adapters are release candidates: 130 automated tests pass, but live signed-in sites and real-browser smoke checks have not been validated in this environment.** Sites may change their UI. Start with a harmless test channel and verify each provider before unattended use.
+Muse's existing capture and send path is retained. ChatGPT resolves its live composer Send control instead of depending on a saved icon fingerprint; it never clicks the microphone or sends an empty draft. ChatGPT, Claude and Grok use provider-specific composer hints with the same verified Send controller and picker fallback. **New adapters are release candidates: 136 automated tests pass, but live signed-in sites and real-browser smoke checks have not been validated in this environment.** Sites may change their UI. Start with a harmless test channel and verify each provider before unattended use.
 
 On the ChatGPT homepage, open an existing conversation from the sidebar so the URL contains `/c/…`, then reopen the extension and click **Connect this AI chat tab**. The popup displays this instruction automatically on unsupported chat landing pages. Only existing, exact conversation URLs are supported; new-chat landing pages and Grok inside X are excluded. Keep Chrome and both connected tabs open, with Discord at its newest messages. Sleeping devices, discarded tabs and network interruptions can interrupt capture. Text inside images is not extracted. Use content you have permission to forward and check applicable platform terms. Delivery is not guaranteed exactly once.
 

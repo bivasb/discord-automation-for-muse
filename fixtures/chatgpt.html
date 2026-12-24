@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Mock chatgpt chat (local fixture)</title><link rel="stylesheet" href="fixture.css"></head><body data-provider="chatgpt" data-ready-label="Send prompt">
 <h1>Mock chatgpt conversation</h1><textarea id="unrelated-editor" aria-label="Unrelated editor"></textarea><button aria-label="Send message" id="unrelated-send">Unrelated send</button>
 <div id="received"></div><form id="provider-composer"><div contenteditable="true" id="prompt-textarea" role="textbox"></div>
-<button type="button" id="provider-action" aria-label="Start recording">Microphone</button>
+<button type="button" id="composer-submit-button" data-testid="voice-mode-button"></button>
 <button type="button" data-testid="stop-button" id="provider-stop" aria-label="Stop generating" hidden>Stop</button>
 </form><script src="provider-fixture.js"></script></body></html>
