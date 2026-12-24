@@ -59,7 +59,7 @@ In the author's separate trading setup, an AI agent can interpret alerts and sub
 
 4. While on that tab, open the toolbar popup and click **Connect this AI chat tab**. The provider is detected from the URL. Grant only that site's requested access.
 5. Click **Check [provider] connection**. If the composer isn't detected, use **Select [provider] message box** and click it.
-6. If Send can't be identified automatically, type an unsent draft and wait for the Send icon. Use **Select [provider] Send button**, click the actual Send icon, then clear the calibration draft. The picker intercepts the click. Never select the microphone.
+6. If Send can't be identified automatically, type an unsent draft and wait for the Send icon. Use **Select [provider] Send button**, click the actual Send icon, then clear the calibration draft. The picker intercepts the click. Never select the microphone. A green checkmark confirms a saved selection or a control found during the connection check.
 
 **One extension, one destination.** To switch providers, pause, resolve any staged or uncertain messages, and connect the new chat. The queue and mode are retained; capture pauses until you explicitly start again. Pending messages will use the newly selected chat. Skip the pending backlog if you do not want to forward it there.
 
@@ -74,7 +74,7 @@ The extension can capture text in posts that also contain screenshots, but it do
 
 ## Compatibility and limitations
 
-Muse's existing capture and send path is retained. ChatGPT, Claude and Grok use provider-specific composer hints with the same verified Send controller and picker fallback. **New adapters are release candidates: 125 automated tests pass, but live signed-in sites and real-browser smoke checks have not been validated in this environment.** Sites may change their UI. Start with a harmless test channel and verify each provider before unattended use.
+Muse's existing capture and send path is retained. ChatGPT, Claude and Grok use provider-specific composer hints with the same verified Send controller and picker fallback. **New adapters are release candidates: 128 automated tests pass, but live signed-in sites and real-browser smoke checks have not been validated in this environment.** Sites may change their UI. Start with a harmless test channel and verify each provider before unattended use.
 
 Only existing, exact conversation URLs are supported; new-chat landing pages and Grok inside X are excluded. Keep Chrome and both connected tabs open, with Discord at its newest messages. Sleeping devices, discarded tabs and network interruptions can interrupt capture. Text inside images is not extracted. Use content you have permission to forward and check applicable platform terms. Delivery is not guaranteed exactly once.
 
