@@ -1,6 +1,6 @@
 # Release candidate audit: 0.3.0
 
-- 128 automated Node tests passed; 112 baseline regression checks retained plus 13 new provider checks and 3 connection-indicator checks.
+- 130 automated Node tests passed; 112 baseline regression checks retained plus 13 new provider checks, 3 connection-indicator checks and 2 homepage guidance checks.
 - All four provider routes, exact URL binding, shared queue, stale selector isolation, upgrade migration, staged-message switch blocking, and provider Send readiness are tested in synthetic DOM/worker harnesses.
 - Extended the Chromium smoke suite with three local provider fixtures. Execution could not start: the installed Chromium launcher points to a missing binary. Live provider sites were not tested. No real chat messages were sent.
 - Treat ChatGPT, Claude and Grok adapters as release candidates pending signed-in browser validation. The stable Muse release should remain available until those checks pass.
