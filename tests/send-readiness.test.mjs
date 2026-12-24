@@ -16,6 +16,8 @@ function icon(ready) {
 // Model a real shared action: the DOM accepts insertion immediately, but
 // the app's separate composer state and microphone/Send icon update later.
 function harness(options={}) {
+  const provider=options.provider || 'muse';
+  const chatUrl={muse:url,chatgpt:'https://chatgpt.com/c/synthetic',claude:'https://claude.ai/chat/synthetic',grok:'https://grok.com/chat/synthetic'}[provider];
   let now=1800000000000, commitAt=Infinity, intended='', committed='', listener;
   let inserts=0, audioClicks=0, clicks=0, deliveredAt=0, insertedAt=0;
   const received=[];
@@ -26,7 +28,7 @@ function harness(options={}) {
   function sync() {
     if (now>=commitAt && intended) committed=intended;
     const ready=!!committed;
-    if (!options.iconOnly) button.attributes['aria-label']=options.staticLabel?'Send message':ready?'Send message':'Start recording';
+    if (!options.iconOnly) button.attributes['aria-label']=options.staticLabel?'Send message':ready?(provider==='chatgpt'?'Send prompt':provider==='grok'?'Submit':'Send message'):'Start recording';
     if (button.children[0]?.getAttribute('data-test-state') !== String(ready)) {
       const svg=icon(ready);
       svg.attributes['data-test-state']=String(ready);
@@ -45,15 +47,15 @@ function harness(options={}) {
     inserts++;insertedAt=now;intended=input.value;
     commitAt=now+(options.delay??1200);
   };
-  const form=new Element('form',{},[input,button]);
+  const form=new Element(provider==='claude'?'div':'form',{},[input,button]);
   class Clock extends Date{static now(){return now;}}
-  const context=vm.createContext({...environment(form),Date:Clock,location:{href:url},
+  const context=vm.createContext({...environment(form),Date:Clock,location:{href:chatUrl},
     setTimeout:(fn,ms)=>{now+=ms;sync();return setImmediate(fn);},
     chrome:{runtime:{onMessage:{addListener:fn=>{listener=fn;}}}}});
   vm.runInContext(domCode,context);vm.runInContext(targetCode,context);
   const dom=context.__mdcDom;
   const request=message=>new Promise(resolve=>listener(message,{},resolve));
-  const target={url,inputSelector:'#composer',sendSelector:'#action'};
+  const target={url:chatUrl,provider,inputSelector:'#composer',sendSelector:provider==='muse'?'#action':''};
   const deliver=(args={})=>request({type:'DELIVER',id:'one',mode:'send',text,target,version:manifest.version,...args});
   const calibration=()=>dom.controlInfo(new Element('button',{id:'action',type:'submit'},[icon(true)])).signature;
   return {dom,input,button,target,deliver,received,calibration,release(){commitAt=now;sync();},
@@ -121,4 +123,15 @@ test('a button with an explicit audio title is rejected even if its label says S
   const mic=new Element('button',{'aria-label':'Send message',title:'Start audio recording'});
   assert.equal(h.dom.controlInfo(mic).voice,true);
   assert.equal(h.dom.controlInfo(mic).send,false);
+});
+
+test('each new provider runs the real target controller and waits for its delayed Send state',async()=>{
+  for(const provider of ['chatgpt','claude','grok']){
+    const h=harness({provider,delay:1200});
+    const result=await h.deliver();
+    assert.equal(result.status,'submitted',provider+': '+result.note);
+    assert.equal(h.audioClicks,0);assert.equal(h.inserts,1);assert.equal(h.clicks,1);
+    assert.ok(h.elapsedToClick>=1200);assert.deepEqual(h.received,[text]);
+    assert.equal((await h.deliver()).status,'submitted');assert.equal(h.clicks,1);
+  }
 });
