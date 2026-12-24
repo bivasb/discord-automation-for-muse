@@ -16,6 +16,8 @@ const outstanding = new Set();
 let refreshSequence = 0;
 let appliedSequence = 0;
 let renderedTargetUrl;
+let checkedControls;
+const targetKey = target => JSON.stringify([target.tabId,target.url,target.inputSelector,target.sendSelector,target.sendSignature]);
 const fields = {mode:'mode',metadata:'includeMetadata','input-selector':'inputSelector','send-selector':'sendSelector'};
 const fieldValue = id => id === 'metadata' ? $(id).checked : $(id).value;
 const request = async payload => {
@@ -51,6 +53,7 @@ async function connect(role) {
     if (!await chrome.permissions.request({origins:[origin]})) throw new Error('Site access was not granted.');
   }
   await request({type:'CONNECT', role, tabId:tab.id, url:tab.url});
+  if (role === 'target') checkedControls = undefined;
   notice(`Connected ${role === 'source' ? 'Discord' : providerName(provider)}. Capture is paused.`);
 }
 async function saveFields(ids) {
@@ -103,19 +106,40 @@ function renderBanner() {
     $('delivery-detail').textContent = next?.note || (pending ? `${pending} message(s) waiting for the connected chat composer.` : 'Waiting for a new Discord message.');
   }
 }
+function renderConnectionButtons(target) {
+  const name = providerName(target.provider || targetProvider(target.url));
+  const connected = Boolean(target.tabId);
+  const checked = checkedControls?.key === targetKey(target) ? checkedControls.diagnostic : null;
+  for (const [kind,saved,detected,label] of [
+    ['input',Boolean(target.inputSelector),checked?.composerFound,'message box'],
+    ['send',Boolean(target.sendSelector && target.sendSignature),checked?.sendFound,'Send button']
+  ]) {
+    const control = $('pick-' + kind);
+    const status = connected ? saved ? 'saved' : detected ? 'detected' : 'unselected' : 'unselected';
+    control.dataset.connection = status;
+    control.textContent = status === 'saved' ? '✓ ' + name + ' ' + label + ' selected'
+      : status === 'detected' ? '✓ ' + name + ' ' + label + ' detected'
+      : 'Select ' + name + ' ' + label;
+    control.title = status === 'saved' ? 'Selection saved. Click to select again.'
+      : status === 'detected' ? 'Found during the last connection check. Click to manually select.'
+      : 'Click to select the ' + label + '.';
+    control.disabled = !connected;
+  }
+}
 function render(updateForm) {
   const c = state.config;
   $('source-url').textContent = c.source?.url || 'Not connected';
   $('target-provider').textContent = c.target.tabId ? providerName(c.target.provider || targetProvider(c.target.url)) : 'Destination';
   $('target-url').textContent = c.target.tabId ? c.target.url : 'Not connected';
   const name = providerName(c.target.provider || targetProvider(c.target.url));
-  $('pick-input').textContent = 'Select ' + name + ' message box';
-  $('pick-send').textContent = 'Select ' + name + ' Send button';
+  renderConnectionButtons(c.target);
   $('check-target').textContent = 'Check ' + name + ' connection';
   $('status').textContent = `${c.enabled ? '● Capturing' : '○ Paused'} · ${state.sourceStatus}`;
   const age = state.sourceHeartbeatAt ? Math.floor((Date.now() - state.sourceHeartbeatAt) / 1000) : null;
   $('heartbeat').textContent = age === null ? 'No source heartbeat yet.' : `Last Discord heartbeat: ${age}s ago${age > 45 ? ' · Tab may be frozen or unloaded.' : ''}`;
   if (renderedTargetUrl !== c.target.url) {
+    checkedControls = undefined;
+    renderConnectionButtons(c.target);
     dirty.delete('input-selector'); dirty.delete('send-selector');
     renderedTargetUrl = c.target.url;
     $('target-diagnostic').textContent = 'Check the selected chat connection.';
@@ -209,7 +233,11 @@ $('start').addEventListener('click', () => run(async () => { await finishSetting
 $('pause').addEventListener('click', () => run(() => request({type:'PAUSE'})));
 $('check-target').addEventListener('click', () => run(async () => {
   await finishSettings();
+  const key = targetKey(state.config.target);
   const {diagnostic} = await request({type:'CHECK_TARGET'});
+  if (key !== targetKey(state.config.target)) return;
+  checkedControls = {key,diagnostic};
+  renderConnectionButtons(state.config.target);
   $('target-diagnostic').textContent = diagnostic.note;
   $('target-details').hidden = !diagnostic.composer;
   $('target-details').textContent = diagnostic.composer ? JSON.stringify({...diagnostic.composer,sendControl:diagnostic.control}, null, 2) : '';
