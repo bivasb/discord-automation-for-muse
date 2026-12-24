@@ -41,6 +41,7 @@ summary { cursor: pointer; color: #42616e; }
 #delivery-banner { margin: 16px 18px 0; padding: 14px 18px; background: #fff4d9; border: 1px solid #e5ce91; border-radius: 8px; }
 #delivery-banner[data-mode=send] { background: #e4f5ef; border-color: #a1d6c4; }
 #delivery-detail { margin: 3px 0 0; font-size: 13px; }
+.connection-warning { padding: 11px 13px; background: #fff4d9; color: #684b0c; border: 1px solid #e5ce91; border-radius: 6px; font-size: 13px; font-weight: 600; }
 .diagnostic { font-size: 13px; color: #42616e; overflow-wrap: anywhere; margin-top: 10px; }
 .diagnostic:empty { display: none; }
 .section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
