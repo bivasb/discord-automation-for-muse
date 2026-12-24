@@ -54,7 +54,8 @@ async function harness(store=initialState(), options={}) {
     },
     storage:{onChanged:{addListener:fn=>subscribers.push(fn)}},
     windows:{create:async value=>{windows.push(value);}},
-    tabs:{query:async()=>[]}
+    tabs:{query:async()=>options.activeTab ? [options.activeTab] : []},
+    permissions:{contains:async()=>true,request:async()=>true}
   };
   const timer=(fn,ms)=>{const handle=setTimeout(fn,ms);handle.unref();return handle;};
   let closed=false;
@@ -174,4 +175,19 @@ test('read-only connection check marks detected controls without claiming they a
   assert.equal(h.nodes.get('pick-send').dataset.connection,'detected');
   assert.match(h.nodes.get('pick-send').textContent,/✓.*detected/);
   assert.equal(store.config.target.sendSignature,'');
+});
+
+test('ChatGPT homepage proactively displays specific conversation instructions before connection',async()=>{
+  const h=await harness(initialState(),{activeTab:{id:2,url:'https://chatgpt.com/'}});
+  const warning=h.nodes.get('conversation-hint');
+  assert.equal(warning.hidden,false);assert.match(warning.textContent,/sidebar/);assert.match(warning.textContent,/chatgpt.com\/c\//);
+  h.nodes.get('connect-target').click();await h.flush();
+  assert.match(h.nodes.get('notice').textContent,/Open an existing conversation from the ChatGPT sidebar/);
+  assert.equal(h.messages.some(x=>x.type==='CONNECT'),false);
+});
+test('existing ChatGPT conversation hides the homepage warning and can connect normally',async()=>{
+  const h=await harness(initialState(),{activeTab:{id:2,url:'https://chatgpt.com/c/synthetic'}});
+  assert.equal(h.nodes.get('conversation-hint').hidden,true);
+  h.nodes.get('connect-target').click();await h.flush();
+  assert.equal(h.messages.some(x=>x.type==='CONNECT'&&x.role==='target'),true);
 });
