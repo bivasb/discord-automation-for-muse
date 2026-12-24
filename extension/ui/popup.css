@@ -18,6 +18,12 @@ section { min-width: 0; padding: 18px; margin-bottom: 14px; background: white; b
 p { margin: 6px 0 12px; }
 button { font: inherit; cursor: pointer; border: 1px solid #116f69; background: #116f69; color: white; border-radius: 6px; padding: 9px 12px; font-weight: 600; }
 button.secondary { background: white; color: #254350; border-color: #cad6dc; }
+button.secondary[data-connection=saved],
+button.secondary[data-connection=detected] {
+  background: #18733d;
+  border-color: #125c30;
+  color: #fff;
+}
 button.header-button { flex-shrink: 0; background: transparent; border-color: #829dab; color: white; font-size: 12px; }
 button:disabled, select:disabled { opacity: .5; cursor: wait; }
 button:hover { filter: brightness(.95); }
