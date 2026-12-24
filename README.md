@@ -10,6 +10,9 @@ This open-source Chrome extension captures new text messages from a selected Dis
 
 **0.3.1 release candidate · Four provider adapters · Chrome 120+ · MIT license**
 
+> [!WARNING]
+> **ChatGPT integration — known issue (December 24, 2026):** Send button selection and automatic submission are currently unreliable. Messages may appear in the composer without being sent. Do not rely on ChatGPT for unattended delivery. Muse is the currently working, recommended destination. Claude and Grok remain experimental and have not been verified on live signed-in sites.
+
 ## How it works
 
 ![Message routing workflow](assets/workflow.svg)
@@ -59,7 +62,7 @@ In the author's separate trading setup, an AI agent can interpret alerts and sub
 
 4. While on that tab, open the toolbar popup and click **Connect this AI chat tab**. The provider is detected from the URL. Grant only that site's requested access.
 5. Click **Check [provider] connection**. If the composer isn't detected, use **Select [provider] message box** and click it.
-6. **ChatGPT:** Send is detected automatically when text is present. No manual Send calibration is required; the live Send control is found again for each delivery. For the other providers, if Send can't be identified automatically, type an unsent draft and wait for the Send icon. Use **Select [provider] Send button**, click the actual Send icon, then clear the calibration draft. The picker intercepts the click. Never select the microphone. A green checkmark confirms a saved selection or a control found during the connection check.
+6. **ChatGPT (experimental):** The extension attempts to detect the active Send button automatically, but selection and submission remain unreliable. Use queue-only or fill mode and confirm the message manually. For the other providers, if Send can't be identified automatically, type an unsent draft and wait for the Send icon. Use **Select [provider] Send button**, click the actual Send icon, then clear the calibration draft. The picker intercepts the click. Never select the microphone. A green checkmark confirms a saved selection or a control found during the connection check.
 
 **One extension, one destination.** To switch providers, pause, resolve any staged or uncertain messages, and connect the new chat. The queue and mode are retained; capture pauses until you explicitly start again. Pending messages will use the newly selected chat. Skip the pending backlog if you do not want to forward it there.
 
@@ -74,7 +77,7 @@ The extension can capture text in posts that also contain screenshots, but it do
 
 ## Compatibility and limitations
 
-Muse's existing capture and send path is retained. ChatGPT resolves its live composer Send control instead of depending on a saved icon fingerprint; it never clicks the microphone or sends an empty draft. ChatGPT, Claude and Grok use provider-specific composer hints with the same verified Send controller and picker fallback. **New adapters are release candidates: 136 automated tests pass, but live signed-in sites and real-browser smoke checks have not been validated in this environment.** Sites may change their UI. Start with a harmless test channel and verify each provider before unattended use.
+Muse's existing capture and send path is retained and confirmed working in live use. ChatGPT attempts to resolve its live Send control rather than relying on a saved icon fingerprint, but live testing has shown unreliable submission. Claude and Grok remain experimental. **136 automated tests passed during development; these do not establish live provider reliability.** Sites may change their UI. Start with a harmless test channel and verify each provider before unattended use.
 
 On the ChatGPT homepage, open an existing conversation from the sidebar so the URL contains `/c/…`, then reopen the extension and click **Connect this AI chat tab**. The popup displays this instruction automatically on unsupported chat landing pages. Only existing, exact conversation URLs are supported; new-chat landing pages and Grok inside X are excluded. Keep Chrome and both connected tabs open, with Discord at its newest messages. Sleeping devices, discarded tabs and network interruptions can interrupt capture. Text inside images is not extracted. Use content you have permission to forward and check applicable platform terms. Delivery is not guaranteed exactly once.
 
