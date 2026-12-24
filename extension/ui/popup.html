@@ -5,24 +5,24 @@
   <title>Discord to AI Agent</title><link rel="stylesheet" href="popup.css">
 </head>
 <body>
-  <header><div><span class="eyebrow">LOCAL BROWSER RELAY · 0.2.1</span><h1>Discord to AI Agent</h1><p>Discord text → AI agent (Muse)</p></div><button id="open-window" class="header-button">Open larger window</button></header>
+  <header><div><span class="eyebrow">LOCAL BROWSER RELAY · 0.3.0</span><h1>Discord to AI Agent</h1><p>Discord text → Muse · ChatGPT · Claude · Grok</p></div><button id="open-window" class="header-button">Open larger window</button></header>
   <aside id="delivery-banner" role="status" aria-live="polite"><strong id="delivery-title">Loading delivery settings…</strong><p id="delivery-detail"></p></aside>
   <main>
     <section>
       <h2>1. Connect your tabs</h2>
-      <p id="connection-help">Open the relevant tab, then use this popup to connect it. Site access is requested only when connecting.</p>
-      <div class="buttons"><button id="connect-source">Connect this Discord tab</button><button id="connect-target">Connect this Muse tab</button></div>
-      <dl><dt>Discord</dt><dd id="source-url">Not connected</dd><dt>Muse</dt><dd id="target-url"></dd></dl>
-      <div class="buttons"><button id="pick-input" class="secondary">Select Muse message box</button><button id="pick-send" class="secondary">Select Muse Send button</button></div>
-      <p class="muted">Before selecting Send, type an unsent test message in Muse so its Send icon appears. Clear the test draft after selection. The microphone is never a Send control.</p>
-      <button id="check-target" class="secondary">Check Muse connection</button>
-      <p id="target-diagnostic" class="diagnostic" role="status">Check the connection to see whether the Muse composer can be found.</p>
-      <pre id="target-details" hidden aria-label="Detected Muse composer details"></pre>
+      <p id="connection-help">Open Discord and an existing conversation in Muse, ChatGPT, Claude or Grok. Connect each using the toolbar popup on that tab. Only one destination is active at a time.</p>
+      <div class="buttons"><button id="connect-source">Connect this Discord tab</button><button id="connect-target">Connect this AI chat tab</button></div>
+      <dl><dt>Discord</dt><dd id="source-url">Not connected</dd><dt id="target-provider">Destination</dt><dd id="target-url"></dd></dl>
+      <div class="buttons"><button id="pick-input" class="secondary">Select message box</button><button id="pick-send" class="secondary">Select Send button</button></div>
+      <p class="muted">Before selecting Send, type an unsent test message in the destination chat so its Send icon appears. Clear the test draft after selection. The microphone is never a Send control.</p>
+      <button id="check-target" class="secondary">Check chat connection</button>
+      <p id="target-diagnostic" class="diagnostic" role="status">Check the connection to see whether the selected composer can be found.</p>
+      <pre id="target-details" hidden aria-label="Detected chat composer details"></pre>
     </section>
     <section>
       <h2>2. Choose delivery</h2>
       <label for="mode">Delivery mode</label>
-      <select id="mode" disabled><option value="queue">Queue only · inspect first</option><option value="fill">Fill Muse composer · send manually</option><option value="send">Automatically send to Muse</option></select>
+      <select id="mode" disabled><option value="queue">Queue only · inspect first</option><option value="fill">Fill chat composer · send manually</option><option value="send">Automatically send to chat</option></select>
       <p id="settings-status" class="muted" aria-live="polite">Changes to delivery mode save immediately.</p>
       <label class="check"><input id="metadata" type="checkbox" checked> Include author, timestamp, and Discord link</label>
       <details><summary>Advanced selectors</summary><label for="input-selector">Message box CSS selector</label><input id="input-selector" type="text" placeholder="Auto-detect or use the picker"><label for="send-selector">Send button CSS selector</label><input id="send-selector" type="text" placeholder="Auto-detect or use the picker"></details>
@@ -44,7 +44,7 @@
     <details class="activity"><summary>Recent activity</summary><ol id="activity"></ol></details>
     <p id="notice" role="alert"></p>
   </main>
-  <footer>No OCR, AI model, broker connection, or tracking. Sending a message shares its text with Muse.</footer>
+  <footer>No OCR, AI model, broker connection, or tracking. Sending a message shares its text with the selected chatbot.</footer>
   <script src="popup.js" type="module"></script>
 </body>
 </html>
