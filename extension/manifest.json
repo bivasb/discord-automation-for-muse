@@ -1,12 +1,36 @@
 {
   "manifest_version": 3,
   "name": "Discord to AI Agent",
-  "version": "0.2.1",
-  "description": "Forward new Discord message text into one selected Muse chat using your browser tabs.",
+  "version": "0.3.0",
+  "description": "Forward new Discord message text into a selected Muse, ChatGPT, Claude or Grok conversation using your browser tabs.",
   "minimum_chrome_version": "120",
-  "permissions": ["activeTab", "scripting", "storage", "alarms"],
-  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"],
-  "background": {"service_worker": "background.js", "type": "module"},
-  "action": {"default_title": "Discord to AI Agent", "default_popup": "ui/popup.html"},
-  "content_security_policy": {"extension_pages": "script-src 'self'; object-src 'none'"}
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "alarms"
+  ],
+  "optional_host_permissions": [
+    "https://discord.com/*",
+    "https://ptb.discord.com/*",
+    "https://canary.discord.com/*",
+    "https://muse.ai/*",
+    "https://chatgpt.com/*",
+    "https://chat.openai.com/*",
+    "https://claude.ai/*",
+    "https://grok.com/*",
+    "http://localhost/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Discord to AI Agent",
+    "default_popup": "ui/popup.html"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'"
+  }
 }
