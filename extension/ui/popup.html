@@ -10,7 +10,8 @@
   <main>
     <section>
       <h2>1. Connect your tabs</h2>
-      <p id="connection-help">Open Discord and an existing conversation in Muse, ChatGPT, Claude or Grok. Connect each using the toolbar popup on that tab. Only one destination is active at a time.</p>
+      <p id="connection-help">Open Discord and an existing conversation in Muse, ChatGPT, Claude or Grok. Connect each using the toolbar popup on that tab. Only one destination is active at a time. On ChatGPT, open a conversation from the sidebar first (the URL must contain <code>/c/…</code>), not the homepage.</p>
+      <p id="conversation-hint" class="connection-warning" role="status" aria-live="polite" hidden></p>
       <div class="buttons"><button id="connect-source">Connect this Discord tab</button><button id="connect-target">Connect this AI chat tab</button></div>
       <dl><dt>Discord</dt><dd id="source-url">Not connected</dd><dt id="target-provider">Destination</dt><dd id="target-url"></dd></dl>
       <div class="buttons"><button id="pick-input" class="secondary">Select message box</button><button id="pick-send" class="secondary">Select Send button</button></div>
