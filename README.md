@@ -74,9 +74,9 @@ The extension can capture text in posts that also contain screenshots, but it do
 
 ## Compatibility and limitations
 
-Muse's existing capture and send path is retained. ChatGPT, Claude and Grok use provider-specific composer hints with the same verified Send controller and picker fallback. **New adapters are release candidates: 128 automated tests pass, but live signed-in sites and real-browser smoke checks have not been validated in this environment.** Sites may change their UI. Start with a harmless test channel and verify each provider before unattended use.
+Muse's existing capture and send path is retained. ChatGPT, Claude and Grok use provider-specific composer hints with the same verified Send controller and picker fallback. **New adapters are release candidates: 130 automated tests pass, but live signed-in sites and real-browser smoke checks have not been validated in this environment.** Sites may change their UI. Start with a harmless test channel and verify each provider before unattended use.
 
-Only existing, exact conversation URLs are supported; new-chat landing pages and Grok inside X are excluded. Keep Chrome and both connected tabs open, with Discord at its newest messages. Sleeping devices, discarded tabs and network interruptions can interrupt capture. Text inside images is not extracted. Use content you have permission to forward and check applicable platform terms. Delivery is not guaranteed exactly once.
+On the ChatGPT homepage, open an existing conversation from the sidebar so the URL contains `/c/…`, then reopen the extension and click **Connect this AI chat tab**. The popup displays this instruction automatically on unsupported chat landing pages. Only existing, exact conversation URLs are supported; new-chat landing pages and Grok inside X are excluded. Keep Chrome and both connected tabs open, with Discord at its newest messages. Sleeping devices, discarded tabs and network interruptions can interrupt capture. Text inside images is not extracted. Use content you have permission to forward and check applicable platform terms. Delivery is not guaranteed exactly once.
 
 ## Privacy
 
